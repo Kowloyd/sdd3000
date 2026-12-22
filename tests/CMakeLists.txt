@@ -1,0 +1,15 @@
+add_executable(DspTests DspTests.cpp HardwareTests.cpp AllocationCounter.cpp)
+target_link_libraries(DspTests PRIVATE rackdelay_dsp rackdelay_warnings)
+add_test(NAME dsp COMMAND DspTests)
+
+if(RACKDELAY_BUILD_PLUGIN)
+    juce_add_console_app(PluginHostTest)
+    target_sources(PluginHostTest PRIVATE PluginHostTest.cpp)
+    target_compile_definitions(PluginHostTest PRIVATE
+        JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(PluginHostTest PRIVATE
+        juce::juce_audio_processors juce::juce_recommended_config_flags)
+    add_dependencies(PluginHostTest RackDelayPlugin_VST3)
+    add_test(NAME vst3_host
+        COMMAND PluginHostTest "$<TARGET_GENEX_EVAL:RackDelayPlugin_VST3,$<TARGET_PROPERTY:RackDelayPlugin_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+endif()

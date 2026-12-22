@@ -1,0 +1,69 @@
+#include "Parameters.h"
+
+namespace
+{
+constexpr int version = 1;
+juce::ParameterID id (const char* name) { return { name, version }; }
+
+std::unique_ptr<juce::AudioParameterChoice> choice (const char* name, const char* title, juce::StringArray items)
+{
+    return std::make_unique<juce::AudioParameterChoice> (id (name), title, items, 0);
+}
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
+{
+    using Group = juce::AudioProcessorParameterGroup;
+    using Float = juce::AudioParameterFloat;
+    using Bool = juce::AudioParameterBool;
+    const juce::NormalisableRange<float> dial (0.0f, 10.0f, 0.01f); // numbered like the front panel
+
+    auto hardware = std::make_unique<Group> ("hardware", "Hardware controls", "|");
+    hardware->addChild (choice ("inputAttenuator", "Input Attenuator", { "+4 dBm", "-10 dBm", "-30 dBm" }));
+    hardware->addChild (std::make_unique<Float> (id ("inputLevel"), "Input Level", dial, 5.0f));
+    hardware->addChild (std::make_unique<juce::AudioParameterInt> (id ("delayTime"), "Delay Time", 0, rackdelay::hw::maxDelayMs, 250,
+                                                                   juce::AudioParameterIntAttributes().withLabel ("ms")));
+    hardware->addChild (std::make_unique<Float> (id ("balance"), "Effect Balance", dial, 4.0f));
+    hardware->addChild (std::make_unique<Bool> (id ("effectBypass"), "Effect Bypass", false));
+    hardware->addChild (choice ("outputAttenuator", "Output Attenuator", { "+4 dBm", "-10 dBm", "-20 dBm" }));
+
+    auto extensions = std::make_unique<Group> ("extensions", "Extensions", "|");
+    extensions->addChild (std::make_unique<Bool> (id ("preampOn"), "Preamp", true));
+    extensions->addChild (choice ("preampMode", "Preamp Mode", { "Original Preamp", "Warm Drive" }));
+    extensions->addChild (choice ("converter", "Converter", { "Original", "Clean" }));
+    extensions->addChild (std::make_unique<Float> (id ("outputTrim"), "Output Trim", juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+                                                   juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    extensions->addChild (std::make_unique<Bool> (id (hostBypassId), "Bypass", false));
+
+    return { std::move (hardware), std::move (extensions) };
+}
+
+params::Reader::Reader (juce::AudioProcessorValueTreeState& s)
+    : inputAttenuator (s.getRawParameterValue ("inputAttenuator")), inputLevel (s.getRawParameterValue ("inputLevel")),
+      delayTime (s.getRawParameterValue ("delayTime")), balance (s.getRawParameterValue ("balance")),
+      effectBypass (s.getRawParameterValue ("effectBypass")), outputAttenuator (s.getRawParameterValue ("outputAttenuator")),
+      preampOn (s.getRawParameterValue ("preampOn")), preampMode (s.getRawParameterValue ("preampMode")),
+      converter (s.getRawParameterValue ("converter")), outputTrim (s.getRawParameterValue ("outputTrim")),
+      hostBypass (s.getRawParameterValue (hostBypassId))
+{
+}
+
+rackdelay::EngineParameters params::Reader::read() const noexcept
+{
+    const auto value = [] (Value v) { return v->load (std::memory_order_relaxed); };
+    const auto isOn = [&] (Value v) { return value (v) > 0.5f; };
+
+    rackdelay::EngineParameters p;
+    p.input.attenuator = juce::roundToInt (value (inputAttenuator));
+    p.input.level = value (inputLevel);
+    p.input.preampOn = isOn (preampOn);
+    p.input.mode = isOn (preampMode) ? rackdelay::PreampMode::warmDrive : rackdelay::PreampMode::original;
+    p.delayMs = value (delayTime);
+    p.converter = isOn (converter) ? rackdelay::ConverterMode::clean : rackdelay::ConverterMode::original;
+    p.balance = value (balance) * 0.1f;
+    p.effectBypass = isOn (effectBypass);
+    p.outputAttenuator = juce::roundToInt (value (outputAttenuator));
+    p.outputTrimDb = value (outputTrim);
+    p.hostBypass = isOn (hostBypass);
+    return p;
+}
