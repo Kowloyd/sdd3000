@@ -33,6 +33,7 @@ RackDelay/
 │   ├── DspTests.cpp              timing, stability, real-time safety
 │   ├── HardwareTests.cpp         model against KORG's published figures
 │   └── PluginHostTest.cpp        loads the built VST3 as a host would
+├── prototype/                    offline Python model and listening demo, not in the plugin
 ├── scripts/                      build.sh, build.bat
 ├── .github/workflows/build.yml   macOS universal, Windows, Linux
 └── docs/

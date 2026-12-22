@@ -47,7 +47,7 @@ Certainty: **V** = printed in the manual. **R** = read from the schematic scan. 
 | Oscillation | Begins at FEEDBACK of about 7 | OM p.15 | V |
 | HOLD | Loops 1.023 s; delay time and feedback are frozen | OM p.7 | V |
 | LOW cut slope | The table prints −3 dB per octave, but the published graph and the 13k/0.1 µF values (122 Hz) indicate first order, 6 dB per octave | SM p.1, OM p.24, R94, C48–C50 | ? |
-| Feedback treble network | R12 reads as either 2.2k or 22k. This decides whether repeats brighten or darken | R12, C6 | ? |
+| Feedback treble network | R12 reads as either 2.2k or 22k. **2.2k is used, provisionally**: with VR1 trimmed so that oscillation starts at 7, it boosts treble by about 8 dB, close to the input pre-emphasis (8.6 dB) that the de-emphasis filter expects. 22k would give only about 3 dB and dull every repeat | R12, C6, VR1 | I |
 
 ## Extracted for Phase 5: modulation
 
