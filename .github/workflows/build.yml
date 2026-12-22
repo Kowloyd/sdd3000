@@ -1,5 +1,6 @@
 name: build
-on: [push, pull_request, workflow_dispatch]
+# Manual only: Actions tab > build > Run workflow. Pushing never starts a build.
+on: workflow_dispatch
 jobs:
   build:
     strategy:
