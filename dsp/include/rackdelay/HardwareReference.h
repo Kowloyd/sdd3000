@@ -61,6 +61,26 @@ inline constexpr double couplingC39Hz = 2.7;    // [SCHEMATIC] C39 10 uF into R9
 inline constexpr double couplingC44Hz = 3.5;    // [ESTIMATE]  C44 10 uF into R62 and two attenuator ladders
 inline constexpr double couplingC8Hz  = 1.1;    // [DERIVED]   C8 into VR1 + R13
 
+// ---- Modulation ---------------------------------------------------------------
+inline constexpr double slowestLfoHz = 0.1, fastestLfoHz = 16.0;        // [VERIFIED] SM p.14, knob at 0 and 10
+/** [ESTIMATE] Between them the knob is taken as exponential; the CPU's table is not documented. */
+
+/** [DERIVED] Shaping stage IC23/IC24: control voltage = 2 V + 2 V x source^1.6. Read from two
+    drawings in SM p.14: the triangle in Fig. 3 fits 1.6-1.7, the envelope decay in Fig. 4 about 1.5. */
+inline constexpr double shaperExponent = 1.6;
+inline constexpr double sourceSpanVolts = 4.77;                         // [DERIVED] square-wave high level, R186, R188, R204
+
+inline constexpr double randomSmoothingSeconds = 0.33;                  // [DERIVED] C65 with R167 and the stage's input load
+inline constexpr double randomSpan = 0.75;                              // [DERIVED] D17's 5.1 V limit after that load
+/** [ESTIMATE] Random values are spread evenly over the span; the noise level is not documented. */
+
+inline constexpr double envelopeGain = 220.0 / 22.0;                    // [SCHEMATIC] R148 / R210
+inline constexpr double envelopeAttackSeconds = 100.0 * 10.0e-6;        // [SCHEMATIC] R149 x C62
+inline constexpr double envelopeReleaseSeconds = 220.0e3 * 10.0e-6;     // [SCHEMATIC] R148 x C62
+inline constexpr double envelopeCouplingSeconds = 22.0e3 * 10.0e-6;     // [SCHEMATIC] R210 x C61
+inline constexpr double envelopeDivider = 2.4 / (4.7 + 2.4);            // [SCHEMATIC] R166, R150
+inline constexpr double envelopeLimitVolts = 13.4;                      // [ESTIMATE] 4558 output swing less one diode
+
 // ---- HOLD ---------------------------------------------------------------------
 inline constexpr int holdWords = maxDelayMs * wordsPerMs;               // [VERIFIED] OM p.7: always the last 1.023 s
 

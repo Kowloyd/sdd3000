@@ -50,15 +50,15 @@ Certainty: **V** = printed in the manual. **R** = read from the schematic scan. 
 | LOW cut slope | **Resolved.** The table prints −3 dB per octave, but C48–C50 form a series ladder with R95 and R96 to ground: first order at 125 Hz, steeper at 250 and 500 Hz. The result matches the published graph | R94–R96, C48–C50, OM p.24 | R |
 | Feedback treble network | R12 reads as either 2.2k or 22k. **2.2k is used, provisionally**: with VR1 trimmed so that oscillation starts at 7, it boosts treble by about 8 dB, close to the input pre-emphasis (8.6 dB) that the de-emphasis filter expects. 22k would give only about 3 dB and dull every repeat | R12, C6, VR1 | I |
 
-## Extracted for Phase 5: modulation
+## Used in Phase 5: modulation
 
 | Item | Value | Source | |
 |---|---|---|---|
 | Rate | 10 s ±2 s period at 0; 16 Hz ±2 Hz at 10 (published as 0.1–15 Hz) | SM p.14 | V |
 | "Triangle" shape | Sharp at the fast-clock end, deliberately rounded at the slow-clock end | SM p.14 fig. 3 | V |
 | Control voltage | 2 V to 4 V at full intensity; higher voltage means a faster clock | SM pp.14–15 | V |
-| Random | Sampled noise, one new value per cycle, then smoothed | SM p.14, R167/R208/C65 | V/R |
-| Envelope | A 100 ms burst reaches about 4 V, falling to 2.5 V in 2 s → time constant about 1.4 s | SM p.14 fig. 4 | V/I |
+| Random | Sampled noise, one new value per cycle, limited by a 5.1 V Zener, then smoothed by C65 through R167 (about 0.33 s with the load) | SM p.14, R167, C65, D17 | V/R |
+| Envelope | ×10 rectifier; C62 discharges through R148, 2.2 s. Behind the shaping stage this gives the 4 V to 2.5 V in 2 s of Fig. 4 | SM p.14 fig. 4, R148, C62 | V/R |
 | Depth: which manual is right? | See ARCHITECTURE.md section 4 | OM p.8, SM p.15 | ? |
 
 ## Worth measuring on a real unit

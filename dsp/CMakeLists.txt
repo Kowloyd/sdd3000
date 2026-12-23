@@ -5,6 +5,7 @@ add_library(rackdelay_dsp STATIC
     src/ClockDomainBridge.cpp
     src/DelayEngine.cpp
     src/DelayMemory.cpp
+    src/ModulationEngine.cpp
     src/OversampledShaper.cpp
     src/SincKernel.cpp)
 

@@ -2,7 +2,7 @@
 
 A proprietary, independent recreation of a 1982 rack digital delay. C++17, JUCE 9, VST3 / AU / Standalone.
 
-**Status: Phases 1 to 4 of 9 are done.** Working now: the preamp (Original Preamp and Warm Drive), input and output attenuators, the converter, delay, feedback with INV, HIGH and LOW filters, HOLD, balance, output INV and bypass. Not in yet: modulation (chorus, flanger, vibrato), extra stereo outputs, tempo sync, presets and the front panel.
+**Status: Phases 1 to 5 of 9 are done.** The whole signal path of the hardware works: preamp, converter, delay, feedback, filters, HOLD, both INV switches and modulation with triangle, square, random and envelope. Not in yet: the separate stereo outputs, tempo sync, presets and the front panel.
 
 ## Build
 

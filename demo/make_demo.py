@@ -1,8 +1,11 @@
-"""Renders the listening demo: python3 make_demo.py <output folder>"""
+"""Renders the listening demo with the plugin's own DSP.
+
+python3 make_demo.py <output folder> <path to the built OfflineRender>
+"""
 import json, sys, os, subprocess, numpy as np
 from scipy.io import wavfile
-import instruments as I, rackmodel as M
-FS = 48000; out = sys.argv[1]; os.makedirs(out + '/wav', exist_ok=True); os.makedirs(out + '/audio', exist_ok=True)
+import instruments as I
+FS = 48000; out, RENDER = sys.argv[1:3]; os.makedirs(out + '/wav', exist_ok=True); os.makedirs(out + '/audio', exist_ok=True)
 
 E, A, D = (40, 47, 52, 56, 59, 64), (45, 52, 57, 61, 64), (50, 57, 62, 66)
 Cs = (49, 56, 61, 64, 68)
@@ -57,6 +60,20 @@ P = [
  dict(id='hold-pejzaz', name='HOLD i solo', src=hold_part, inst='Sint i gitara', s=dict(ms=900, fb=0, bal=5.5, hold=1.12)),
 ]
 
+def unit(x, balance=None, flip=False, **s):
+    """One pass through the unit. The panel's own numbers go in; mono comes out."""
+    a = dict(ms=s['ms'], fb=s.get('fb', 0), inv=int(s.get('inv', False)), low=[0, 125, 250, 500].index(s.get('low', 0)), high=[0, 8000, 4000, 2000].index(s.get('high', 0)),
+             wave=['TRI', 'SQR', 'RND', 'ENV'].index(s.get('wave', 'TRI')), int=s.get('intensity', 0), freq=s.get('freq', 0), bal=s['bal'] if balance is None else balance,
+             outInv=int(s.get('out_inv', False) != flip), att=[4, -10, -30].index(s.get('att', 4)), level=s.get('level', 5), drive=int(s.get('drive', False)), holdAt=s.get('hold', -1))
+    x.astype('<f4').tofile(out + '/in.f32')
+    subprocess.run([RENDER, out + '/in.f32', out + '/out.f32'] + [f'{k}={v}' for k, v in a.items()], check=True)
+    return np.fromfile(out + '/out.f32', '<f4').astype(float)
+
+def render(x, stereo='MIX', **s):
+    """The rear panel's outputs: +MIX alone, +MIX with -MIX, or DIRECT with +MIX."""
+    mix = unit(x, **s)
+    return np.stack([unit(x, balance=0, **s) if stereo == 'SPLIT' else mix, mix if stereo != 'WIDE' else unit(x, flip=True, **s)], 1)
+
 def finish(dry, wet):
     """One gain per clip and per version: equal loudness, so that A/B compares sound and not level."""
     def level(y):
@@ -67,7 +84,7 @@ def finish(dry, wet):
 meta, tour = [], []
 for p in P:
     x = p['src'](); x = x / np.abs(x).max() * .32
-    wet = M.render(x, **p['s']); dry = np.stack([x, x], 1)
+    wet = render(x, **p['s']); dry = np.stack([x, x], 1)
     raw = float(np.abs(wet).max()); assert np.isfinite(wet).all()
     fade = np.linspace(1, 0, FS // 2)[:, None]; wet[-FS // 2:] *= fade; dry[-FS // 2:] *= fade
     dry, wet = finish(dry, wet)
@@ -80,4 +97,5 @@ for p in P:
     print(f"{p['id']:18s} {len(x)/FS:5.1f}s  peak in unit {raw:.2f}  LR corr {np.corrcoef(wet.T)[0,1]:+.2f}", flush=True)
 y = np.concatenate(tour); wavfile.write(f'{out}/wav/obilazak.wav', FS, (y * 32767).astype(np.int16))
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{out}/wav/obilazak.wav', '-c:a', 'libmp3lame', '-b:a', '192k', f'{out}/RackDelay-audio-demo.mp3'], check=True)
+os.remove(out + '/in.f32'); os.remove(out + '/out.f32')
 json.dump(meta, open(out + '/presets.json', 'w'), ensure_ascii=False, indent=1); print('tour', round(len(y) / FS), 's')

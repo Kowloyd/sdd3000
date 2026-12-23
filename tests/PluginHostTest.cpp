@@ -103,6 +103,24 @@ TEST ("Phase 4 controls reach the engine")
     CHECK (p->getTailLengthSeconds() < 2.0, "tail %.1f s without feedback", p->getTailLengthSeconds());
 }
 
+TEST ("modulation reaches the engine, identically in both channels")
+{
+    auto p = load (48000.0, 512); if (! p) { CHECK (false, "could not load"); return; }
+    find (*p, "Delay Time")->setValue (20.0f / 1023.0f); find (*p, "Effect Balance")->setValue (1.0f); find (*p, "Feedback")->setValue (0.0f); find (*p, "Mod Frequency")->setValue (0.8f);
+    const auto render = [&] (float intensity)
+    {
+        find (*p, "Mod Intensity")->setValue (intensity); p->prepareToPlay (48000.0, 512); p->reset(); std::vector<float> out; juce::MidiBuffer midi;
+        for (int k = 0; k < 60; ++k)
+        {
+            juce::AudioBuffer<float> b (2, 512); for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) b.setSample (c, i, 0.1f * std::sin (0.06f * static_cast<float> (k * 512 + i)));
+            p->processBlock (b, midi); for (int i = 0; i < 512; ++i) { out.push_back (b.getSample (0, i)); if (! juce::exactlyEqual (b.getSample (0, i), b.getSample (1, i))) return std::vector<float>(); }
+        }
+        return out;
+    };
+    const auto still = render (0.0f), moving = render (1.0f); CHECK (! still.empty() && ! moving.empty(), "channels differ"); if (still.size() != moving.size()) return;
+    float difference = 0; for (size_t i = 10000; i < still.size(); ++i) difference = juce::jmax (difference, std::abs (still[i] - moving[i])); CHECK (difference > 0.05f, "intensity has no effect: %.4f", difference);
+}
+
 TEST ("state survives save and restore, and damaged state is ignored")
 {
     auto a = load (48000.0, 512), b = load (48000.0, 512); if (! a || ! b) { CHECK (false, "could not load"); return; }

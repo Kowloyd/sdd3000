@@ -1,6 +1,5 @@
 #pragma once
 #include "Parameters.h"
-#include <array>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 /** Thin wrapper: maps host parameters and buses on to the JUCE-free engine. */
@@ -27,6 +26,9 @@ public:
     /** Latest block's peak on the HEADROOM scale, for the front panel. Any thread. */
     float getHeadroomDb() const noexcept { return headroomDb.load (std::memory_order_relaxed); }
 
+    /** State of the FREQUENCY LED, for the front panel. Any thread. */
+    bool isModulationLedOn() const noexcept { return modulationLed.load (std::memory_order_relaxed); }
+
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -41,7 +43,8 @@ private:
     params::Reader reader;
     juce::AudioProcessorParameter* bypassParameter = nullptr;
     std::atomic<float> headroomDb { -100.0f };
-    std::array<rackdelay::DelayEngine, 2> engines;
+    std::atomic<bool> modulationLed { false };
+    rackdelay::DelayEngine engine;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackDelayProcessor)
 };

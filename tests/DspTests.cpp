@@ -33,11 +33,11 @@ struct BarePath
 
 constexpr double nominalClockHz = ClockCalibration {}.nominalHz;
 
-DelayEngine makeEngine (double fs, double ms, float balance = 1.0f, double clock = nominalClockHz)
+DelayEngine makeEngine (double fs, double ms, float balance = 1.0f)
 {
     DelayEngine e;
     EngineParameters p;
-    p.delayMs = ms; p.balance = balance; p.clockHz = clock;
+    p.delayMs = ms; p.balance = balance;
     e.setParameters (p);
     e.prepare (fs);
     return e;
@@ -116,7 +116,8 @@ TEST ("modulation depth is set by the calibration object alone")
     // The owner's manual's 0.5x to 1x range, swapped in without touching any other code.
     const ClockCalibration owners { 64000.0, 64000.0, 128000.0 };
     CHECK (std::abs (measuredDelayMs (48000.0, 200.0, 128000.0, owners) - 100.0) < 0.002, "0.5x range is wrong");
-    DelayEngine e; e.prepare (44100.0, owners); EngineParameters p; p.balance = 1.0f; p.delayMs = 200.0; p.clockHz = 128000.0; e.setParameters (p); e.reset();
+    DelayEngine e; e.prepare (44100.0, owners); EngineParameters p; p.balance = 1.0f; p.delayMs = 200.0;
+    p.modulation = { Waveform::square, 10.0f, 0.0f }; e.setParameters (p); e.reset(); // the first half-cycle, 5 s, is the fast one
     std::vector<float> x (44100, 0.0f); x[0] = 0.5f; const auto y = render (e, x);
     const auto peak = static_cast<double> (std::max_element (y.begin(), y.end()) - y.begin()) - e.getLatencySamples();
     CHECK (std::abs (peak - 4410.0) < 12.0, "engine echo at %.0f samples", peak);
@@ -218,7 +219,7 @@ TEST ("extreme parameters and bad input never produce NaN or runaway")
         for (int i = 0; i < 3000; ++i)
         {
             EngineParameters p; p.delayMs = d (rng) * 1400.0 - 200.0; p.balance = static_cast<float> (d (rng) * 3.0 - 1.0);
-            p.clockHz = d (rng) * 200000.0; p.effectBypass = d (rng) > 0.9; p.hostBypass = d (rng) > 0.9;
+            p.modulation = { static_cast<Waveform> (static_cast<int> (d (rng) * 4.0)), static_cast<float> (d (rng) * 14.0 - 2.0), static_cast<float> (d (rng) * 14.0 - 2.0) }; p.effectBypass = d (rng) > 0.9; p.hostBypass = d (rng) > 0.9;
             p.input.attenuator = static_cast<int> (d (rng) * 5.0) - 1; p.input.level = static_cast<float> (d (rng) * 30.0 - 10.0); p.input.preampOn = d (rng) > 0.2;
             p.input.mode = d (rng) > 0.5 ? PreampMode::warmDrive : PreampMode::original; p.converter = d (rng) > 0.5 ? ConverterMode::clean : ConverterMode::original;
             p.outputAttenuator = static_cast<int> (d (rng) * 5.0) - 1;
@@ -252,7 +253,7 @@ TEST ("reset clears the memory and rate changes keep the timing")
 TEST ("process and setParameters never allocate")
 {
     auto e = makeEngine (48000.0, 250.0); std::vector<float> b (512, 0.1f); EngineParameters p; const long before = allocations.load();
-    for (int i = 0; i < 200; ++i) { p.delayMs = i * 5.0; p.clockHz = 40000.0 + i * 190.0; p.feedback = 8.0f; p.lowFilter = i % 4; p.highFilter = i / 4 % 4; p.hold = i % 40 > 30; e.setParameters (p); e.process (b.data(), b.data(), 512); }
+    for (int i = 0; i < 200; ++i) { p.delayMs = i * 5.0; p.modulation = { static_cast<Waveform> (i % 4), 10.0f, static_cast<float> (i % 11) }; p.feedback = 8.0f; p.lowFilter = i % 4; p.highFilter = i / 4 % 4; p.hold = i % 40 > 30; e.setParameters (p); e.process (b.data(), b.data(), 512); }
     CHECK (allocations.load() == before, "%ld allocations", allocations.load() - before);
 }
 

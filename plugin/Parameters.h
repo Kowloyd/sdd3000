@@ -20,7 +20,7 @@ private:
     using Value = std::atomic<float>*;
     // Hardware controls
     Value inputAttenuator, inputLevel, delayTime, feedback, feedbackInvert, lowFilter, highFilter, hold,
-          balance, outputInvert, effectBypass, outputAttenuator;
+          waveform, intensity, frequency, balance, outputInvert, effectBypass, outputAttenuator;
     // Extensions
     Value preampOn, preampMode, converter, outputTrim, hostBypass;
 };

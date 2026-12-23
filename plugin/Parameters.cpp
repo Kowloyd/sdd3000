@@ -28,6 +28,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
     hardware->addChild (choice ("lowFilter", "Low Filter", { "Flat", "125 Hz", "250 Hz", "500 Hz" }));
     hardware->addChild (choice ("highFilter", "High Filter", { "Flat", "8 kHz", "4 kHz", "2 kHz" }));
     hardware->addChild (std::make_unique<Bool> (id ("hold"), "Hold", false));
+    hardware->addChild (choice ("waveform", "Mod Waveform", { "Triangle", "Square", "Random", "Envelope" }));
+    hardware->addChild (std::make_unique<Float> (id ("intensity"), "Mod Intensity", dial, 0.0f));
+    hardware->addChild (std::make_unique<Float> (id ("frequency"), "Mod Frequency", dial, 3.0f));
     hardware->addChild (std::make_unique<Float> (id ("balance"), "Effect Balance", dial, 4.0f));
     hardware->addChild (std::make_unique<Bool> (id ("outputInvert"), "Output Inv", false));
     hardware->addChild (std::make_unique<Bool> (id ("effectBypass"), "Effect Bypass", false));
@@ -49,7 +52,8 @@ params::Reader::Reader (juce::AudioProcessorValueTreeState& s)
       delayTime (s.getRawParameterValue ("delayTime")), feedback (s.getRawParameterValue ("feedback")),
       feedbackInvert (s.getRawParameterValue ("feedbackInvert")), lowFilter (s.getRawParameterValue ("lowFilter")),
       highFilter (s.getRawParameterValue ("highFilter")), hold (s.getRawParameterValue ("hold")),
-      balance (s.getRawParameterValue ("balance")), outputInvert (s.getRawParameterValue ("outputInvert")),
+      waveform (s.getRawParameterValue ("waveform")), intensity (s.getRawParameterValue ("intensity")),
+      frequency (s.getRawParameterValue ("frequency")), balance (s.getRawParameterValue ("balance")), outputInvert (s.getRawParameterValue ("outputInvert")),
       effectBypass (s.getRawParameterValue ("effectBypass")), outputAttenuator (s.getRawParameterValue ("outputAttenuator")),
       preampOn (s.getRawParameterValue ("preampOn")), preampMode (s.getRawParameterValue ("preampMode")),
       converter (s.getRawParameterValue ("converter")), outputTrim (s.getRawParameterValue ("outputTrim")),
@@ -73,6 +77,9 @@ rackdelay::EngineParameters params::Reader::read() const noexcept
     p.lowFilter = juce::roundToInt (value (lowFilter));
     p.highFilter = juce::roundToInt (value (highFilter));
     p.hold = isOn (hold);
+    p.modulation.waveform = static_cast<rackdelay::Waveform> (juce::roundToInt (value (waveform)));
+    p.modulation.intensity = value (intensity);
+    p.modulation.frequency = value (frequency);
     p.outputInvert = isOn (outputInvert);
     p.converter = isOn (converter) ? rackdelay::ConverterMode::clean : rackdelay::ConverterMode::original;
     p.balance = value (balance) * 0.1f;

@@ -5,6 +5,7 @@ What is documented hardware behaviour, and what is ours. Every new behaviour mus
 - **VERIFIED**: printed in KORG's service or owner's manual
 - **SCHEMATIC**: follows from component values on the circuit diagram
 - **ESTIMATE**: our engineering approximation of something KORG did not document
+- **DERIVED**: calculated from the two above
 - **EXTENSION**: not in the original; optional, and off by default
 
 No behaviour has been compared with a real unit yet. "Verified" means verified against KORG's documents.
@@ -38,6 +39,18 @@ No behaviour has been compared with a real unit yet. "Verified" means verified a
 | Loop INV affects repeats only; output INV affects the mix only | VERIFIED | OM pp.7, 9 |
 | HOLD loops the last 1.023 s with no degradation, freezes delay time and feedback, and ignores new input | VERIFIED | OM p.7 |
 | HOLD press, seam and release blended over 8 ms | EXTENSION, always on | The unit switches at once and can click |
+| Four sources (triangle, square, random, envelope) sweep one memory clock | VERIFIED | OM p.8, SM p.14 |
+| Triangle has a sharp top and rounded bottom | VERIFIED | SM p.14, Fig. 3 |
+| Shaping law: source to the power 1.6, shared by all four sources | ESTIMATE | Fitted to two KORG drawings: Fig. 3 gives 1.6–1.7, Fig. 4 about 1.5 |
+| LFO: 10 s per cycle at 0, 16 Hz at 10 | VERIFIED | SM p.14 |
+| FREQUENCY knob is exponential between those ends | ESTIMATE | The CPU's table is not documented |
+| INTENSITY scales the sweep linearly around 64 kHz | ESTIMATE | Only 0 and 10 are documented. The circuit may bend the values between |
+| Envelope: ×10 half-wave rectifier, 1 ms attack, 2.2 s release | SCHEMATIC | R148–R150, R166, R210, C61, C62 |
+| At rest, the envelope at INTENSITY 10 holds the delay at 1.6× the display | DERIVED | 2 V at rest is 40 kHz (SM pp.14–15). Provisional, like the range itself |
+| Random: new value per cycle, smoothed over about 0.33 s | SCHEMATIC | R167, C65 and the input load |
+| Random values evenly spread | ESTIMATE | The noise level is not documented |
+| Random sequence restarts on reset, so renders repeat | EXTENSION, always on | The unit's noise is truly random |
+| In stereo, one clock for both channels; the envelope follows the louder one | EXTENSION | The original is mono |
 | Balance curve: linear, equal parts at 5 | ESTIMATE | The pot and gain values suggest the real curve is slightly different |
 | HEADROOM meter zero point | ESTIMATE | Set so that the red LED means clipping; the LED driver reference is unreadable |
 | 0 dBFS = +22 dBm | ESTIMATE | Our choice; places +4 dBm at −18 dBFS |
@@ -57,6 +70,8 @@ These are test results, printed by every test run.
 | LOW 125 / 250 / 500 at 20 Hz, from the graph | about −16 / −22 / −32 dB | −15.1 / −21.9 / −31.7 dB |
 | HIGH 8k / 4k / 2k at 17 kHz, from the graph | about −13 / −17.5 / −23 dB | −12.6 / −17.2 / −23.4 dB |
 | Start of oscillation | FEEDBACK about 7 | 6.97 |
+| Clock at INTENSITY 10 | 40 / 78 kHz | 40 / 78 kHz |
+| Envelope after a 100 ms burst, then 2 s later | about 4 V, 2.5 V | 3.84 V, 2.43 V |
 | Effect response at 17 kHz | −3 dB | **−3.8 dB** (re 1 kHz) |
 
 Two gaps are left visible on purpose:
