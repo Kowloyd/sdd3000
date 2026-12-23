@@ -27,6 +27,17 @@ No behaviour has been compared with a real unit yet. "Verified" means verified a
 | Converter linearity errors, analogue hiss | ESTIMATE | Not modelled: the converters are ideal and the circuit is noiseless |
 | BYPASS mutes the memory input but keeps the preamp | VERIFIED | Block diagram; OM p.9 |
 | Output attenuator +4 / −10 / −20 dBm | VERIFIED | SM p.1 |
+| HIGH and LOW act on the whole delayed path, so on the first repeat too | VERIFIED | OM p.7; IC15-2 |
+| LOW 125 / 250 / 500 Hz | SCHEMATIC | Ladder C50, C49, C48 with R95, R96. −3 dB at 112, 237 and 541 Hz; the slope steepens with each setting |
+| HIGH 8 / 4 / 2 kHz | SCHEMATIC | C47, C46, C45 across R92. The real corners are 6.6, 3.7 and 1.8 kHz; they match the published graph at 17 kHz within 0.5 dB |
+| Feedback closes inside the clock domain, with its own emphasis network | SCHEMATIC | R12, R13, C6, C8, VR1 into IC2-1 |
+| R12 = 2.2k | ESTIMATE | Print reads as 2.2k or 22k. 2.2k mirrors the input pre-emphasis |
+| Oscillation from about FEEDBACK 7 | VERIFIED | OM p.15. Trimmer VR1 is set to give it; the model measures 6.97 |
+| FEEDBACK knob is linear | ESTIMATE | The CPU's table is not documented |
+| Bass coupling capacitors in the delayed path | SCHEMATIC / ESTIMATE | C39 and C8 calculated; the load on C44 is estimated |
+| Loop INV affects repeats only; output INV affects the mix only | VERIFIED | OM pp.7, 9 |
+| HOLD loops the last 1.023 s with no degradation, freezes delay time and feedback, and ignores new input | VERIFIED | OM p.7 |
+| HOLD press, seam and release blended over 8 ms | EXTENSION, always on | The unit switches at once and can click |
 | Balance curve: linear, equal parts at 5 | ESTIMATE | The pot and gain values suggest the real curve is slightly different |
 | HEADROOM meter zero point | ESTIMATE | Set so that the red LED means clipping; the LED driver reference is unreadable |
 | 0 dBFS = +22 dBm | ESTIMATE | Our choice; places +4 dBm at −18 dBFS |
@@ -43,6 +54,9 @@ These are test results, printed by every test run.
 | Effect dynamic range, A-weighted | 94 dB | 95.1 dB |
 | Effect distortion at 1 kHz | 0.03 % typical | about 0.001 % |
 | Direct response 20 Hz–20 kHz | ±0.5 dB | within 0.5 dB |
+| LOW 125 / 250 / 500 at 20 Hz, from the graph | about −16 / −22 / −32 dB | −15.1 / −21.9 / −31.7 dB |
+| HIGH 8k / 4k / 2k at 17 kHz, from the graph | about −13 / −17.5 / −23 dB | −12.6 / −17.2 / −23.4 dB |
+| Start of oscillation | FEEDBACK about 7 | 6.97 |
 | Effect response at 17 kHz | −3 dB | **−3.8 dB** (re 1 kHz) |
 
 Two gaps are left visible on purpose:

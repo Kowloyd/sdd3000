@@ -40,6 +40,30 @@ inline constexpr double outputAttenuatorDb[] { 0.0, -14.0, -24.0 };     // [VERI
 inline constexpr double preR14 = 43.0e3, preR15 = 22.0e3, preR16 = 43.0e3, preC9 = 1.0e-9, preC10 = 47.0e-12;   // [SCHEMATIC] IC2-1
 inline constexpr double deR91 = 1.2e3, deR97 = 510.0, deC42 = 47.0e-9, deR94 = 13.0e3, deR92 = 16.0e3;          // [SCHEMATIC] IC15-2
 
+// ---- HIGH and LOW filters, around IC15-2 ------------------------------------
+/** [SCHEMATIC] C47, C46, C45 across R92 for the 8k, 4k and 2k positions: really 6.6, 3.7 and 1.8 kHz. */
+inline constexpr double highCapacitor[] { 1.5e-9, 2.7e-9, 5.6e-9 };
+/** [SCHEMATIC] LOW is a ladder. 125 Hz uses C50; 250 adds C49 in series; 500 adds C48 as well.
+    R96 and R95 go to ground between them, so the higher settings are also steeper.          */
+inline constexpr double lowCapacitor[] { 100.0e-9, 100.0e-9, 47.0e-9 };
+inline constexpr double lowShunt = 100.0e3;
+
+// ---- Feedback, into the summing node of IC2-1 -------------------------------
+inline constexpr double fbR13 = 20.0e3, fbC6 = 3.3e-9, fbC8 = 4.7e-6;   // [SCHEMATIC]
+/** [ESTIMATE] R12 is printed as 2.2k or 22k. 2.2k mirrors the input pre-emphasis; 22k would dull every repeat. */
+inline constexpr double fbR12 = 2.2e3;
+/** [DERIVED] Trimmer VR1 (0-22k), set so that oscillation begins at FEEDBACK 7 as OM p.15 says. */
+inline constexpr double fbVR1 = 11.2e3;
+/** [ESTIMATE] The front-panel numbers are taken as a linear gain; the CPU's own table is not documented. */
+
+// ---- Coupling capacitors in the delayed path --------------------------------
+inline constexpr double couplingC39Hz = 2.7;    // [SCHEMATIC] C39 10 uF into R90 || (R91 + R94)
+inline constexpr double couplingC44Hz = 3.5;    // [ESTIMATE]  C44 10 uF into R62 and two attenuator ladders
+inline constexpr double couplingC8Hz  = 1.1;    // [DERIVED]   C8 into VR1 + R13
+
+// ---- HOLD ---------------------------------------------------------------------
+inline constexpr int holdWords = maxDelayMs * wordsPerMs;               // [VERIFIED] OM p.7: always the last 1.023 s
+
 // ---- Low-pass filters: equal-resistor, unity-gain Sallen-Key sections ---------
 struct SallenKey { double r, cFeedback, cGround; };
 inline constexpr SallenKey antiAlias[]      { { 13.0e3, 1.5e-9, 1.0e-9 }, { 13.0e3, 1.0e-9, 680.0e-12 },

@@ -1,4 +1,4 @@
-add_executable(DspTests DspTests.cpp HardwareTests.cpp AllocationCounter.cpp)
+add_executable(DspTests DspTests.cpp HardwareTests.cpp RegenerationTests.cpp AllocationCounter.cpp)
 target_link_libraries(DspTests PRIVATE rackdelay_dsp rackdelay_warnings)
 add_test(NAME dsp COMMAND DspTests)
 

@@ -14,8 +14,13 @@ struct EngineParameters
 {
     InputSettings input;
     double delayMs = 250.0;                            ///< 0..1023
+    float feedback = 0.0f;                             ///< 0..10, front-panel FEEDBACK; oscillates from about 7
+    bool feedbackInvert = false;                       ///< REGENERATION INV
+    int lowFilter = 0, highFilter = 0;                 ///< 0 flat; 125/250/500 Hz; 8/4/2 kHz. In the whole delayed path
+    bool hold = false;                                 ///< loop the last 1.023 s
     ConverterMode converter = ConverterMode::original; ///< clean is an extension
     float balance = 0.5f;                              ///< 0 = direct only, 1 = effect only
+    bool outputInvert = false;                         ///< OUTPUT INV: polarity of the effect in the mix
     bool effectBypass = false;                         ///< the front-panel BYPASS: direct signal, still through the preamp
     int outputAttenuator = 0;                          ///< 0: +4 dBm, 1: -10 dBm, 2: -20 dBm
     float outputTrimDb = 0.0f;                         ///< extension: the hardware has no output level knob
@@ -49,6 +54,7 @@ public:
 private:
     /** Everything between the two resamplers; runs once per memory clock. */
     float tick (float volts) noexcept;
+    float effectFromMemory() noexcept;
     void applyTargets() noexcept;
 
     ClockCalibration clock;
@@ -58,9 +64,10 @@ private:
     AnalogFilterBank filters;
     DelayMemory memory;
     AnalogOutputStage outputStage;
-    LinearSmoother effectSend, balance, outputGain, hostBypass;
+    CouplingCapacitor couplingC39, couplingC44, couplingC8;
+    LinearSmoother effectSend, feedback, polarity, balance, outputGain, hostBypass;
     std::vector<float> directRing, bypassRing;
     size_t directPosition = 0, bypassPosition = 0;
-    float meterPeak = 0.0f;
+    float meterPeak = 0.0f, lastEffect = 0.0f;
 };
 } // namespace rackdelay

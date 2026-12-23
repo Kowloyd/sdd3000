@@ -221,7 +221,9 @@ TEST ("extreme parameters and bad input never produce NaN or runaway")
             p.clockHz = d (rng) * 200000.0; p.effectBypass = d (rng) > 0.9; p.hostBypass = d (rng) > 0.9;
             p.input.attenuator = static_cast<int> (d (rng) * 5.0) - 1; p.input.level = static_cast<float> (d (rng) * 30.0 - 10.0); p.input.preampOn = d (rng) > 0.2;
             p.input.mode = d (rng) > 0.5 ? PreampMode::warmDrive : PreampMode::original; p.converter = d (rng) > 0.5 ? ConverterMode::clean : ConverterMode::original;
-            p.outputAttenuator = static_cast<int> (d (rng) * 5.0) - 1; if (i % 50 == 0) p.delayMs = nan;
+            p.outputAttenuator = static_cast<int> (d (rng) * 5.0) - 1;
+            p.feedback = static_cast<float> (d (rng) * 14.0 - 2.0); p.feedbackInvert = d (rng) > 0.5; p.outputInvert = d (rng) > 0.5; p.hold = d (rng) > 0.8;
+            p.lowFilter = static_cast<int> (d (rng) * 6.0) - 1; p.highFilter = static_cast<int> (d (rng) * 6.0) - 1; if (i % 50 == 0) p.delayMs = nan;
             e.setParameters (p);
             for (auto& v : b) v = static_cast<float> (d (rng) * 2.0 - 1.0);
             b[3] = nan; b[4] = inf; b[5] = -inf; b[6] = 1.0e-42f; b[7] = 1.0e30f;
@@ -250,7 +252,7 @@ TEST ("reset clears the memory and rate changes keep the timing")
 TEST ("process and setParameters never allocate")
 {
     auto e = makeEngine (48000.0, 250.0); std::vector<float> b (512, 0.1f); EngineParameters p; const long before = allocations.load();
-    for (int i = 0; i < 200; ++i) { p.delayMs = i * 5.0; p.clockHz = 40000.0 + i * 190.0; e.setParameters (p); e.process (b.data(), b.data(), 512); }
+    for (int i = 0; i < 200; ++i) { p.delayMs = i * 5.0; p.clockHz = 40000.0 + i * 190.0; p.feedback = 8.0f; p.lowFilter = i % 4; p.highFilter = i / 4 % 4; p.hold = i % 40 > 30; e.setParameters (p); e.process (b.data(), b.data(), 512); }
     CHECK (allocations.load() == before, "%ld allocations", allocations.load() - before);
 }
 

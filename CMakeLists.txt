@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Oldest supported macOS")
 
-project(RackDelay VERSION 0.3.0 LANGUAGES C CXX)
+project(RackDelay VERSION 0.4.0 LANGUAGES C CXX)
 
 # Working title. Change these before release; the bundle ID and codes identify
 # the plugin to hosts, so they must not change after that.

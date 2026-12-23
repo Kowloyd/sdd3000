@@ -55,7 +55,16 @@ void RackDelayProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
 }
 
-double RackDelayProcessor::getTailLengthSeconds() const { return rackdelay::hw::maxDelayMs / 1000.0; }
+double RackDelayProcessor::getTailLengthSeconds() const
+{
+    const auto p = reader.read();
+    const double loopGain = p.feedback / 7.0; // unity at 7, where oscillation begins
+    if (p.hold || loopGain >= 0.98)
+        return std::numeric_limits<double>::infinity();
+
+    const double repeats = loopGain < 0.01 ? 1.0 : 1.0 + std::ceil (-3.0 / std::log10 (loopGain)); // to -60 dB
+    return repeats * rackdelay::hw::maxDelayMs / 1000.0;
+}
 
 juce::AudioProcessorEditor* RackDelayProcessor::createEditor()
 {

@@ -23,7 +23,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
     hardware->addChild (std::make_unique<Float> (id ("inputLevel"), "Input Level", dial, 5.0f));
     hardware->addChild (std::make_unique<juce::AudioParameterInt> (id ("delayTime"), "Delay Time", 0, rackdelay::hw::maxDelayMs, 250,
                                                                    juce::AudioParameterIntAttributes().withLabel ("ms")));
+    hardware->addChild (std::make_unique<Float> (id ("feedback"), "Feedback", dial, 3.0f));
+    hardware->addChild (std::make_unique<Bool> (id ("feedbackInvert"), "Feedback Inv", false));
+    hardware->addChild (choice ("lowFilter", "Low Filter", { "Flat", "125 Hz", "250 Hz", "500 Hz" }));
+    hardware->addChild (choice ("highFilter", "High Filter", { "Flat", "8 kHz", "4 kHz", "2 kHz" }));
+    hardware->addChild (std::make_unique<Bool> (id ("hold"), "Hold", false));
     hardware->addChild (std::make_unique<Float> (id ("balance"), "Effect Balance", dial, 4.0f));
+    hardware->addChild (std::make_unique<Bool> (id ("outputInvert"), "Output Inv", false));
     hardware->addChild (std::make_unique<Bool> (id ("effectBypass"), "Effect Bypass", false));
     hardware->addChild (choice ("outputAttenuator", "Output Attenuator", { "+4 dBm", "-10 dBm", "-20 dBm" }));
 
@@ -40,7 +46,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
 
 params::Reader::Reader (juce::AudioProcessorValueTreeState& s)
     : inputAttenuator (s.getRawParameterValue ("inputAttenuator")), inputLevel (s.getRawParameterValue ("inputLevel")),
-      delayTime (s.getRawParameterValue ("delayTime")), balance (s.getRawParameterValue ("balance")),
+      delayTime (s.getRawParameterValue ("delayTime")), feedback (s.getRawParameterValue ("feedback")),
+      feedbackInvert (s.getRawParameterValue ("feedbackInvert")), lowFilter (s.getRawParameterValue ("lowFilter")),
+      highFilter (s.getRawParameterValue ("highFilter")), hold (s.getRawParameterValue ("hold")),
+      balance (s.getRawParameterValue ("balance")), outputInvert (s.getRawParameterValue ("outputInvert")),
       effectBypass (s.getRawParameterValue ("effectBypass")), outputAttenuator (s.getRawParameterValue ("outputAttenuator")),
       preampOn (s.getRawParameterValue ("preampOn")), preampMode (s.getRawParameterValue ("preampMode")),
       converter (s.getRawParameterValue ("converter")), outputTrim (s.getRawParameterValue ("outputTrim")),
@@ -59,6 +68,12 @@ rackdelay::EngineParameters params::Reader::read() const noexcept
     p.input.preampOn = isOn (preampOn);
     p.input.mode = isOn (preampMode) ? rackdelay::PreampMode::warmDrive : rackdelay::PreampMode::original;
     p.delayMs = value (delayTime);
+    p.feedback = value (feedback);
+    p.feedbackInvert = isOn (feedbackInvert);
+    p.lowFilter = juce::roundToInt (value (lowFilter));
+    p.highFilter = juce::roundToInt (value (highFilter));
+    p.hold = isOn (hold);
+    p.outputInvert = isOn (outputInvert);
     p.converter = isOn (converter) ? rackdelay::ConverterMode::clean : rackdelay::ConverterMode::original;
     p.balance = value (balance) * 0.1f;
     p.effectBypass = isOn (effectBypass);

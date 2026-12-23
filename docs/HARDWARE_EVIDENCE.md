@@ -38,15 +38,16 @@ Certainty: **V** = printed in the manual. **R** = read from the schematic scan. 
 - The anti-alias values, computed as Sallen-Key stages, give −0.7 dB at 10 kHz, −1.6 dB at 17 kHz and −28 dB at 24 kHz. That fits the published −3 dB at 17 kHz for the whole effect path.
 - The three published maximum input levels, multiplied by the three calculated gains, all give about 3.7 V peak. The input resistor readings are therefore consistent.
 
-## Extracted for Phase 4: feedback and filters
+## Used in Phase 4: feedback and filters
 
 | Item | Value | Source | |
 |---|---|---|---|
 | LOW cut | 125 / 250 / 500 Hz | SM p.1 | V |
 | HIGH cut | 8 / 4 / 2 kHz, −6 dB per octave | SM p.1 | V |
+| HIGH cut capacitors | 1.5n / 2.7n / 5.6n across 16k: real corners 6.6 / 3.7 / 1.8 kHz | C45–C47, R92 | R |
 | Oscillation | Begins at FEEDBACK of about 7 | OM p.15 | V |
 | HOLD | Loops 1.023 s; delay time and feedback are frozen | OM p.7 | V |
-| LOW cut slope | The table prints −3 dB per octave, but the published graph and the 13k/0.1 µF values (122 Hz) indicate first order, 6 dB per octave | SM p.1, OM p.24, R94, C48–C50 | ? |
+| LOW cut slope | **Resolved.** The table prints −3 dB per octave, but C48–C50 form a series ladder with R95 and R96 to ground: first order at 125 Hz, steeper at 250 and 500 Hz. The result matches the published graph | R94–R96, C48–C50, OM p.24 | R |
 | Feedback treble network | R12 reads as either 2.2k or 22k. **2.2k is used, provisionally**: with VR1 trimmed so that oscillation starts at 7, it boosts treble by about 8 dB, close to the input pre-emphasis (8.6 dB) that the de-emphasis filter expects. 22k would give only about 3 dB and dull every repeat | R12, C6, VR1 | I |
 
 ## Extracted for Phase 5: modulation

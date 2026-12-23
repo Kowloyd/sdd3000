@@ -25,12 +25,29 @@ public:
     /** Jump without a crossfade, for use before audio starts. */
     void setDelayWordsImmediately (int newDelay) noexcept;
 
-    /** Write one word and read the delayed one. Zero delay returns the input. */
-    float tick (float input) noexcept;
+    /** HOLD: loop the last 1.023 s without re-converting it, so it never degrades. New input is
+        ignored. The hardware switches at once; here the 8 ms after the press are blended from
+        live input into the start of the loop, so that the seam is silent.                     */
+    void setHold (bool shouldHold) noexcept { holding = shouldHold; }
+
+    /** One clock is begin(), then read() and write(). read() may come first only when every
+        active tap is at least one word long, which lets feedback close without extra delay.   */
+    void begin() noexcept;
+    bool canReadBeforeWrite() const noexcept { return current > 0 && next > 0; }
+    float read() noexcept;
+    void write (float input) noexcept;
+
+    /** The simple case: write one word and read the delayed one. Zero delay returns the input. */
+    float tick (float input) noexcept
+    {
+        begin();
+        write (input);
+        return read();
+    }
 
 private:
     static int clampDelay (int d) noexcept;
-    float read (int delay) const noexcept
+    float at (int delay) const noexcept
     {
         return words[(writeIndex - static_cast<uint32_t> (delay)) & (hw::memoryWords - 1)];
     }
@@ -38,6 +55,7 @@ private:
     std::vector<float> words;
     uint32_t writeIndex = 0;
     int requested = 0, current = 0, next = 0, fadePosition = 0;
-    bool fading = false;
+    int holdPosition = 0;
+    bool fading = false, holding = false;
 };
 } // namespace rackdelay

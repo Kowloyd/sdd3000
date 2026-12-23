@@ -13,16 +13,15 @@ RackDelay/
 │   │   ├── HardwareReference.h   documented hardware constants
 │   │   ├── SincKernel.h          shared resampling kernel
 │   │   ├── ClockDomainBridge.h   host rate <-> hardware memory clock
-│   │   ├── DelayMemory.h         64K-word memory, click-free time changes
+│   │   ├── DelayMemory.h         64K-word memory, click-free time changes, HOLD
 │   │   ├── LinearSmoother.h
 │   │   ├── DelayEngine.h         one complete channel
 │   │   ├── ClockCalibration.h    modulation range, provisional, in one place
 │   │   ├── AnalogInputStage.h    preamp: Original Preamp, Warm Drive
-│   │   ├── AnalogFilters.h       emphasis, anti-alias and reconstruction filters
+│   │   ├── AnalogFilters.h       emphasis, anti-alias, reconstruction, HIGH/LOW and feedback network
 │   │   ├── VintageConverter.h    12-bit converter with range switch
 │   │   ├── AnalogOutputStage.h   output amplifier
 │   │   ├── OversampledShaper.h   low-alias clipping
-│   │   ├── FeedbackNetwork.h *    FeedbackFilters.h *    HoldController.h *         Phase 4
 │   │   ├── ModulationEngine.h *   EnvelopeFollower.h *                              Phase 5
 │   │   └── StereoRouter.h *                                                         Phase 6
 │   └── src/
@@ -31,6 +30,7 @@ RackDelay/
 │   └── gui/ *                                                                       Phase 8
 ├── tests/
 │   ├── DspTests.cpp              timing, stability, real-time safety
+│   ├── RegenerationTests.cpp     feedback, HIGH/LOW, INV, HOLD
 │   ├── HardwareTests.cpp         model against KORG's published figures
 │   └── PluginHostTest.cpp        loads the built VST3 as a host would
 ├── prototype/                    offline Python model and listening demo, not in the plugin
@@ -66,7 +66,7 @@ This follows the service manual's block diagram. It differs from the brief's sec
  Clock control:  triangle / square / random / envelope ─► INTENSITY ─► VCO ─► memory clock
 ```
 
-Built so far: everything except the feedback path, the HIGH and LOW filters, the output INV switch, the −MIX and DIRECT outputs, HOLD and the modulation sources.
+Built so far: everything except the −MIX and DIRECT outputs and the modulation sources.
 
 ## 3. The main design decision: work in the hardware's clock domain
 
@@ -115,7 +115,7 @@ The Pedal owner's manual supplied with the project was not used.
 | 1 ✔ | Structure, CMake, JUCE, independent core | Builds; the VST3 loads in a host |
 | 2 ✔ | Delay engine | Exact timing at six sample rates; no clicks, NaN or allocation |
 | 3 ✔ | Range-switched converter, emphasis, both low-pass filters, input and output stages, headroom meter | Published figures: 94 dB range, 0.03 % distortion, −3 dB at 17 kHz, clip levels |
-| 4 | Feedback, HIGH/LOW filters, both INV switches, HOLD | Oscillation starts at about 7; filter curves match the published graph; bounded at 10 |
+| 4 ✔ | Feedback, HIGH/LOW filters, both INV switches, HOLD | Oscillation starts at about 7; filter curves match the published graph; bounded at 10 |
 | 5 | Four waveforms, intensity, rate | 0.1–16 Hz; 40/78 kHz limits; envelope decay matches the service figure |
 | 6 | Stereo modes, tempo sync, tap | Routing and mono-sum tests; sync above 1023 ms handled explicitly |
 | 7 | Presets and 50 factory programs | Start from the nine programs in the owner's manual; round-trip tests |

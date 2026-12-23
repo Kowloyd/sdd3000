@@ -34,7 +34,13 @@ void DelayEngine::prepare (double hostSampleRate, const ClockCalibration& calibr
     directRing.assign (static_cast<size_t> (bridge.getLatencySamples()), 0.0f);
     bypassRing.assign (static_cast<size_t> (getLatencySamples()), 0.0f);
 
+    couplingC39.prepare (hw::couplingC39Hz, clock.nominalHz);
+    couplingC44.prepare (hw::couplingC44Hz, clock.nominalHz);
+    couplingC8.prepare (hw::couplingC8Hz, clock.nominalHz);
+
     effectSend.prepare (clock.nominalHz, 0.005);
+    feedback.prepare (clock.nominalHz, 0.02);
+    polarity.prepare (hostSampleRate, 0.02);
     balance.prepare (hostSampleRate, 0.02);
     outputGain.prepare (hostSampleRate, 0.02);
     hostBypass.prepare (hostSampleRate, 0.02);
@@ -49,12 +55,14 @@ void DelayEngine::reset() noexcept
     filters.reset();
     memory.reset();
     outputStage.reset();
-    for (auto* smoother : { &effectSend, &balance, &outputGain, &hostBypass })
+    for (auto* capacitor : { &couplingC39, &couplingC44, &couplingC8 })
+        capacitor->reset();
+    for (auto* smoother : { &effectSend, &feedback, &polarity, &balance, &outputGain, &hostBypass })
         smoother->snapToTarget();
     std::fill (directRing.begin(), directRing.end(), 0.0f);
     std::fill (bypassRing.begin(), bypassRing.end(), 0.0f);
     directPosition = bypassPosition = 0;
-    meterPeak = 0.0f;
+    meterPeak = lastEffect = 0.0f;
 }
 
 void DelayEngine::setParameters (const EngineParameters& p) noexcept
@@ -64,7 +72,13 @@ void DelayEngine::setParameters (const EngineParameters& p) noexcept
     params.input.preampOn = p.input.preampOn;
     params.input.mode = p.input.mode;
     assignIfFinite (params.delayMs, p.delayMs, 0.0, static_cast<double> (hw::maxDelayMs));
+    assignIfFinite (params.feedback, p.feedback, 0.0f, 10.0f);
+    params.feedbackInvert = p.feedbackInvert;
+    params.lowFilter = p.lowFilter;
+    params.highFilter = p.highFilter;
+    params.hold = p.hold;
     params.converter = p.converter;
+    params.outputInvert = p.outputInvert;
     assignIfFinite (params.balance, p.balance, 0.0f, 1.0f);
     params.effectBypass = p.effectBypass;
     params.outputAttenuator = std::clamp (p.outputAttenuator, 0, 2);
@@ -78,6 +92,10 @@ void DelayEngine::applyTargets() noexcept
 {
     inputStage.set (params.input);
     memory.setDelayWords (static_cast<int> (std::lround (params.delayMs * hw::wordsPerMs)));
+    memory.setHold (params.hold);
+    filters.setSwitches (params.lowFilter, params.highFilter);
+    feedback.setTarget (params.feedback * (params.feedbackInvert ? -0.1f : 0.1f));
+    polarity.setTarget (params.outputInvert ? -1.0f : 1.0f);
     effectSend.setTarget (params.effectBypass ? 0.0f : 1.0f);
     balance.setTarget (params.effectBypass ? 0.0f : params.balance);
     outputGain.setTarget (static_cast<float> (std::pow (10.0, 0.05 * (hw::outputAttenuatorDb[params.outputAttenuator] + params.outputTrimDb))
@@ -85,11 +103,27 @@ void DelayEngine::applyTargets() noexcept
     hostBypass.setTarget (params.hostBypass ? 1.0f : 0.0f);
 }
 
+float DelayEngine::effectFromMemory() noexcept
+{
+    constexpr auto returnGain = static_cast<float> (hw::adcBufferGain / hw::rangeDivider);
+    return couplingC44.process (filters.reconstructAndDeEmphasise (couplingC39.process (memory.read() * returnGain)));
+}
+
 float DelayEngine::tick (float volts) noexcept
 {
+    filters.advance();
+    memory.begin();
+
+    // The loop closes within the clock domain. Only at 0 ms, where the word being written is
+    // also the one being read, must the feedback come from the previous clock.
+    const bool readFirst = memory.canReadBeforeWrite();
+    if (readFirst)
+        lastEffect = effectFromMemory();
+    const float returned = couplingC8.process (filters.feedback (lastEffect)) * feedback.next();
+
     constexpr auto swing = static_cast<float> (hw::opAmpSwing);
 
-    const float emphasised = std::clamp (filters.preEmphasis (volts), -swing, swing);
+    const float emphasised = std::clamp (filters.preEmphasis (volts) + returned, -swing, swing);
     meterPeak = std::max (meterPeak, std::abs (emphasised));
 
     // IC4-2 clips just ahead of the sample-and-hold with no filter in between, so in the
@@ -102,8 +136,10 @@ float DelayEngine::tick (float volts) noexcept
                                 ? VintageConverter::decode (VintageConverter::encode (atSampler))
                                 : atSampler;
 
-    constexpr auto returnGain = static_cast<float> (hw::adcBufferGain / hw::rangeDivider);
-    return filters.reconstructAndDeEmphasise (memory.tick (converted) * returnGain);
+    memory.write (converted);
+    if (! readFirst)
+        lastEffect = effectFromMemory();
+    return lastEffect;
 }
 
 void DelayEngine::process (const float* input, float* output, int numSamples) noexcept
@@ -119,7 +155,7 @@ void DelayEngine::process (const float* input, float* output, int numSamples) no
         const float direct = exchange (directRing, directPosition, volts);
 
         const float b = balance.next();
-        const float wetDry = outputStage.process (direct + b * (effect - direct)) * outputGain.next();
+        const float wetDry = outputStage.process (direct + b * (effect * polarity.next() - direct)) * outputGain.next();
 
         const float untouched = exchange (bypassRing, bypassPosition, x);
         const float h = hostBypass.next();

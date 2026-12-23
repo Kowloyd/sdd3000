@@ -83,6 +83,26 @@ TEST ("defaults are the authentic settings")
     CHECK (text ("Input Attenuator") == "+4 dBm", "input default is %s", text ("Input Attenuator").toRawUTF8());
 }
 
+TEST ("Phase 4 controls reach the engine")
+{
+    auto p = load (48000.0, 512); if (! p) { CHECK (false, "could not load"); return; }
+    for (const char* n : { "Feedback", "Feedback Inv", "Low Filter", "High Filter", "Hold", "Output Inv" }) CHECK (find (*p, n) != nullptr, "%s is missing", n);
+    find (*p, "Delay Time")->setValue (100.0f / 1023.0f); find (*p, "Effect Balance")->setValue (1.0f);
+    const auto late = [&] (float feedback, float hold) // peak long after the first echo has gone
+    {
+        find (*p, "Feedback")->setValue (feedback); find (*p, "Hold")->setValue (0.0f); p->prepareToPlay (48000.0, 512); p->reset();
+        echoPosition (*p, 2, 0, 9600); find (*p, "Hold")->setValue (hold); juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer midi; float peak = 0.0f;
+        for (int i = 0; i < 280; ++i) { b.clear(); p->processBlock (b, midi); if (i > 150) peak = juce::jmax (peak, b.getMagnitude (0, 512)); }
+        return peak;
+    };
+    const float none = late (0.0f, 0.0f), repeats = late (0.6f, 0.0f), held = late (0.0f, 1.0f);
+    // At FEEDBACK 6 an impulse loses 1.4 dB per repeat in the bass and more in the treble, so by
+    // the 18th repeat it is faint; without feedback there must be nothing at all.
+    CHECK (none < 1.0e-6f && repeats > 1.0e-3f && held > 0.05f, "late peaks: %.4f plain, %.4f feedback, %.4f hold", none, repeats, held);
+    find (*p, "Feedback")->setValue (0.0f); find (*p, "Hold")->setValue (0.0f); p->processBlock (*std::make_unique<juce::AudioBuffer<float>> (2, 64), *std::make_unique<juce::MidiBuffer>());
+    CHECK (p->getTailLengthSeconds() < 2.0, "tail %.1f s without feedback", p->getTailLengthSeconds());
+}
+
 TEST ("state survives save and restore, and damaged state is ignored")
 {
     auto a = load (48000.0, 512), b = load (48000.0, 512); if (! a || ! b) { CHECK (false, "could not load"); return; }
