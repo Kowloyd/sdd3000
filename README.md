@@ -2,7 +2,7 @@
 
 A proprietary, independent recreation of a 1982 rack digital delay. C++17, JUCE 9, VST3 / AU / Standalone.
 
-**Status: Phases 1 to 5 of 9 are done.** The whole signal path of the hardware works: preamp, converter, delay, feedback, filters, HOLD, both INV switches and modulation with triangle, square, random and envelope. Not in yet: the separate stereo outputs, tempo sync, presets and the front panel.
+**Status: Phases 1 to 6 of 9 are done.** The whole signal path of the hardware works, with its DIRECT, +MIX and −MIX outputs, plus host tempo sync and tap tempo. Not in yet: factory presets and the designed front panel. Until then the window is a plain list of controls, all of them live.
 
 ## Build
 
@@ -11,10 +11,12 @@ You need CMake 3.22 or newer, Git, and a C++17 compiler. The first configure dow
 **Mac (Apple Silicon or Intel):** install Xcode and open it once, then `brew install cmake`.
 
 ```
+git clone https://github.com/Kowloyd/sdd3000.git
+cd sdd3000
 scripts/build.sh mac -DRACKDELAY_INSTALL_PLUGIN=ON
 ```
 
-This builds, copies the AU and VST3 into your user plug-in folders, and runs the tests. In Logic, rescan under Settings > Plug-in Manager. For one build that runs on both Mac types, use `mac-universal`.
+This builds, copies the AU and VST3 into your user plug-in folders, and runs the tests. In Logic, open Settings > Plug-in Manager and rescan; the plug-in is under Audio Units > Independent > RackDelay 64. If it does not appear, run `killall -9 AudioComponentRegistrar` and restart Logic. To check the Audio Unit itself, run `auval -v aufx Rd64 Indp`. For one build that runs on both Mac types, use `mac-universal`.
 
 **Windows 10/11:** install Visual Studio 2022 with "Desktop development with C++".
 

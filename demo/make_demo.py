@@ -60,19 +60,15 @@ P = [
  dict(id='hold-pejzaz', name='HOLD i solo', src=hold_part, inst='Sint i gitara', s=dict(ms=900, fb=0, bal=5.5, hold=1.12)),
 ]
 
-def unit(x, balance=None, flip=False, **s):
-    """One pass through the unit. The panel's own numbers go in; mono comes out."""
+def render(x, stereo='MIX', **s):
+    """One pass through the unit. The panel's own numbers go in; stereo comes out."""
     a = dict(ms=s['ms'], fb=s.get('fb', 0), inv=int(s.get('inv', False)), low=[0, 125, 250, 500].index(s.get('low', 0)), high=[0, 8000, 4000, 2000].index(s.get('high', 0)),
-             wave=['TRI', 'SQR', 'RND', 'ENV'].index(s.get('wave', 'TRI')), int=s.get('intensity', 0), freq=s.get('freq', 0), bal=s['bal'] if balance is None else balance,
-             outInv=int(s.get('out_inv', False) != flip), att=[4, -10, -30].index(s.get('att', 4)), level=s.get('level', 5), drive=int(s.get('drive', False)), holdAt=s.get('hold', -1))
+             wave=['TRI', 'SQR', 'RND', 'ENV'].index(s.get('wave', 'TRI')), int=s.get('intensity', 0), freq=s.get('freq', 0), bal=s['bal'],
+             outInv=int(s.get('out_inv', False)), att=[4, -10, -30].index(s.get('att', 4)), level=s.get('level', 5), drive=int(s.get('drive', False)), holdAt=s.get('hold', -1),
+             mode=dict(MIX=1, SPLIT=2, WIDE=3)[stereo])
     x.astype('<f4').tofile(out + '/in.f32')
     subprocess.run([RENDER, out + '/in.f32', out + '/out.f32'] + [f'{k}={v}' for k, v in a.items()], check=True)
-    return np.fromfile(out + '/out.f32', '<f4').astype(float)
-
-def render(x, stereo='MIX', **s):
-    """The rear panel's outputs: +MIX alone, +MIX with -MIX, or DIRECT with +MIX."""
-    mix = unit(x, **s)
-    return np.stack([unit(x, balance=0, **s) if stereo == 'SPLIT' else mix, mix if stereo != 'WIDE' else unit(x, flip=True, **s)], 1)
+    return np.fromfile(out + '/out.f32', '<f4').astype(float).reshape(-1, 2)
 
 def finish(dry, wet):
     """One gain per clip and per version: equal loudness, so that A/B compares sound and not level."""

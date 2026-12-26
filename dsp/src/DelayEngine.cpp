@@ -1,6 +1,7 @@
 #include "rackdelay/DelayEngine.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace rackdelay
 {
@@ -25,22 +26,19 @@ float exchange (std::vector<float>& ring, size_t& position, float value) noexcep
 
 // ---- Channel -----------------------------------------------------------------
 
-void DelayEngine::Channel::prepare (double hostSampleRate, const ClockCalibration& clock)
+void DelayEngine::Channel::prepare (double hostSampleRate, const ClockCalibration& calibration)
 {
     inputStage.prepare (hostSampleRate);
-    bridge.prepare (hostSampleRate, clock);
-    filters.prepare (clock);
+    bridge.prepare (hostSampleRate, calibration);
+    filters.prepare (calibration);
     directRing.assign (static_cast<size_t> (bridge.getLatencySamples()), 0.0f);
-    bypassRing.assign (static_cast<size_t> (getLatencySamples()), 0.0f);
 
-    couplingC39.prepare (hw::couplingC39Hz, clock.nominalHz);
-    couplingC44.prepare (hw::couplingC44Hz, clock.nominalHz);
-    couplingC8.prepare (hw::couplingC8Hz, clock.nominalHz);
+    couplingC39.prepare (hw::couplingC39Hz, calibration.nominalHz);
+    couplingC44.prepare (hw::couplingC44Hz, calibration.nominalHz);
+    couplingC8.prepare (hw::couplingC8Hz, calibration.nominalHz);
 
-    effectSend.prepare (clock.nominalHz, 0.005);
-    feedback.prepare (clock.nominalHz, 0.02);
-    for (auto* smoother : { &polarity, &balance, &outputGain, &hostBypass })
-        smoother->prepare (hostSampleRate, 0.02);
+    effectSend.prepare (calibration.nominalHz, 0.005);
+    feedback.prepare (calibration.nominalHz, 0.02);
 }
 
 void DelayEngine::Channel::reset() noexcept
@@ -49,31 +47,24 @@ void DelayEngine::Channel::reset() noexcept
     bridge.reset();
     filters.reset();
     memory.reset();
-    outputStage.reset();
     for (auto* capacitor : { &couplingC39, &couplingC44, &couplingC8 })
         capacitor->reset();
-    for (auto* smoother : { &effectSend, &feedback, &polarity, &balance, &outputGain, &hostBypass })
+    for (auto* smoother : { &effectSend, &feedback })
         smoother->snapToTarget();
     std::fill (directRing.begin(), directRing.end(), 0.0f);
-    std::fill (bypassRing.begin(), bypassRing.end(), 0.0f);
-    directPosition = bypassPosition = 0;
-    meterPeak = lastEffect = untouched = 0.0f;
+    directPosition = 0;
+    meterPeak = lastEffect = 0.0f;
 }
 
-void DelayEngine::Channel::apply (const EngineParameters& params) noexcept
+void DelayEngine::Channel::apply (const EngineParameters& p) noexcept
 {
-    inputStage.set (params.input);
-    memory.setDelayWords (static_cast<int> (std::lround (params.delayMs * hw::wordsPerMs)));
-    memory.setHold (params.hold);
-    filters.setSwitches (params.lowFilter, params.highFilter);
-    quantise = params.converter == ConverterMode::original;
-    feedback.setTarget (params.feedback * (params.feedbackInvert ? -0.1f : 0.1f));
-    polarity.setTarget (params.outputInvert ? -1.0f : 1.0f);
-    effectSend.setTarget (params.effectBypass ? 0.0f : 1.0f);
-    balance.setTarget (params.effectBypass ? 0.0f : params.balance);
-    outputGain.setTarget (static_cast<float> (std::pow (10.0, 0.05 * (hw::outputAttenuatorDb[params.outputAttenuator] + params.outputTrimDb))
-                                              / hw::voltsAtFullScale));
-    hostBypass.setTarget (params.hostBypass ? 1.0f : 0.0f);
+    inputStage.set (p.input);
+    memory.setDelayWords (static_cast<int> (std::lround (p.delayMs * hw::wordsPerMs)));
+    memory.setHold (p.hold);
+    filters.setSwitches (p.lowFilter, p.highFilter);
+    quantise = p.converter == ConverterMode::original;
+    feedback.setTarget (p.feedback * (p.feedbackInvert ? -0.1f : 0.1f));
+    effectSend.setTarget (p.effectBypass ? 0.0f : 1.0f);
 }
 
 float DelayEngine::Channel::effectFromMemory() noexcept
@@ -117,23 +108,16 @@ float DelayEngine::Channel::tick (float volts) noexcept
 
 float DelayEngine::Channel::amplify (float input) noexcept
 {
-    const float x = std::isfinite (input) ? std::clamp (input, -1.0e3f, 1.0e3f) : 0.0f;
-    untouched = exchange (bypassRing, bypassPosition, x);
-    return inputStage.process (x * static_cast<float> (hw::voltsAtFullScale));
+    return inputStage.process (input * static_cast<float> (hw::voltsAtFullScale));
 }
 
-float DelayEngine::Channel::finish (float volts, double clockHz, bool updateFilters) noexcept
+StereoRouter::Path DelayEngine::Channel::delay (float volts, double clockHz, bool updateFilters) noexcept
 {
     if (updateFilters)
         filters.setClock (clockHz);
 
     const float effect = bridge.process (volts, clockHz, [this] (float v) noexcept { return tick (v); });
-    const float direct = exchange (directRing, directPosition, volts);
-
-    const float b = balance.next();
-    const float mixed = outputStage.process (direct + b * (effect * polarity.next() - direct)) * outputGain.next();
-    const float h = hostBypass.next();
-    return h == 1.0f ? untouched : mixed + h * (untouched - mixed);
+    return { exchange (directRing, directPosition, volts), effect };
 }
 
 // ---- Unit ----------------------------------------------------------------------
@@ -144,6 +128,11 @@ void DelayEngine::prepare (double hostSampleRate, const ClockCalibration& calibr
     modulation.prepare (hostSampleRate, clock);
     for (auto& channel : channels)
         channel.prepare (hostSampleRate, clock);
+    router.prepare (hostSampleRate);
+    outputGain.prepare (hostSampleRate, 0.02);
+    hostBypass.prepare (hostSampleRate, 0.02);
+    for (auto& ring : bypassRings)
+        ring.assign (static_cast<size_t> (getLatencySamples()), 0.0f);
     reset();
 }
 
@@ -155,6 +144,15 @@ void DelayEngine::reset() noexcept
         channel.apply (params);
         channel.reset();
     }
+    applyOutputs();
+    router.reset();
+    outputGain.snapToTarget();
+    hostBypass.snapToTarget();
+    for (auto& stage : outputStages)
+        stage.reset();
+    for (auto& ring : bypassRings)
+        std::fill (ring.begin(), ring.end(), 0.0f);
+    bypassPosition = 0;
     filterCountdown = 0;
 }
 
@@ -173,6 +171,7 @@ void DelayEngine::setParameters (const EngineParameters& p) noexcept
     params.converter = p.converter;
     params.outputInvert = p.outputInvert;
     assignIfFinite (params.balance, p.balance, 0.0f, 1.0f);
+    params.outputMode = p.outputMode;
     params.effectBypass = p.effectBypass;
     params.outputAttenuator = std::clamp (p.outputAttenuator, 0, 2);
     assignIfFinite (params.outputTrimDb, p.outputTrimDb, -60.0f, 12.0f);
@@ -182,27 +181,62 @@ void DelayEngine::setParameters (const EngineParameters& p) noexcept
     modulation.set (params.modulation);
     for (auto& channel : channels)
         channel.apply (params);
+    applyOutputs();
 }
 
-void DelayEngine::process (float* const* channelData, int numChannels, int numSamples) noexcept
+void DelayEngine::applyOutputs() noexcept
 {
-    const auto count = static_cast<size_t> (std::clamp (numChannels, 0, maxChannels));
+    router.set (singleOutput ? OutputMode::mono : params.outputMode, params.effectBypass ? 0.0f : params.balance, params.outputInvert);
+    outputGain.setTarget (static_cast<float> (std::pow (10.0, 0.05 * (hw::outputAttenuatorDb[params.outputAttenuator] + params.outputTrimDb))
+                                              / hw::voltsAtFullScale));
+    hostBypass.setTarget (params.hostBypass ? 1.0f : 0.0f);
+}
+
+void DelayEngine::process (float* const* channelData, int numInputs, int numOutputs, int numSamples) noexcept
+{
+    const bool stereoIn = numInputs > 1, stereoOut = numOutputs > 1;
+    if (singleOutput == stereoOut)
+    {
+        singleOutput = ! stereoOut;
+        applyOutputs();
+    }
+
+    const auto clean = [] (float x) { return std::isfinite (x) ? std::clamp (x, -1.0e3f, 1.0e3f) : 0.0f; };
 
     for (int i = 0; i < numSamples; ++i)
     {
-        std::array<float, maxChannels> volts {};
-        for (size_t c = 0; c < count; ++c)
-            volts[c] = channels[c].amplify (channelData[c][i]);
+        std::array<float, maxChannels> input { clean (channelData[0][i]), 0.0f };
+        input[1] = stereoIn ? clean (channelData[1][i]) : input[0];
 
-        const float loudest = std::abs (volts[1]) > std::abs (volts[0]) ? volts[1] : volts[0];
-        const double clockHz = modulation.next (loudest);
+        std::array<float, maxChannels> untouched;
+        for (size_t c = 0; c < input.size(); ++c)
+            untouched[c] = std::exchange (bypassRings[c][bypassPosition], input[c]);
+        if (++bypassPosition == bypassRings[0].size())
+            bypassPosition = 0;
+
+        router.sumInput (input[0], input[1]);
+        std::array<float, maxChannels> volts { channels[0].amplify (input[0]), 0.0f };
+        if (stereoIn)
+            volts[1] = channels[1].amplify (input[1]);
+
+        const double clockHz = modulation.next (std::abs (volts[1]) > std::abs (volts[0]) ? volts[1] : volts[0]);
 
         // The filters stay put while the clock moves; refreshing them every 8 samples is ample.
         const bool updateFilters = filterCountdown == 0;
         filterCountdown = (filterCountdown + 1) & 7;
 
-        for (size_t c = 0; c < count; ++c)
-            channelData[c][i] = channels[c].finish (volts[c], clockHz, updateFilters);
+        const auto first = channels[0].delay (volts[0], clockHz, updateFilters);
+        const auto second = stereoIn ? channels[1].delay (volts[1], clockHz, updateFilters) : first;
+
+        std::array<float, maxChannels> mixed;
+        router.mix (first, second, mixed[0], mixed[1]);
+
+        const float gain = outputGain.next(), bypass = hostBypass.next();
+        for (size_t c = 0; c < (stereoOut ? 2u : 1u); ++c)
+        {
+            const float processed = outputStages[c].process (mixed[c]) * gain;
+            channelData[c][i] = bypass == 1.0f ? untouched[c] : processed + bypass * (untouched[c] - processed);
+        }
     }
 }
 
@@ -210,7 +244,7 @@ void DelayEngine::process (const float* input, float* output, int numSamples) no
 {
     if (input != output)
         std::copy (input, input + numSamples, output);
-    process (&output, 1, numSamples);
+    process (&output, 1, 1, numSamples);
 }
 
 float DelayEngine::takeHeadroomDb() noexcept

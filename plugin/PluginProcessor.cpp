@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <limits>
 
 RackDelayProcessor::RackDelayProcessor()
     : AudioProcessor (BusesProperties()
@@ -8,11 +9,48 @@ RackDelayProcessor::RackDelayProcessor()
       reader (state),
       bypassParameter (state.getParameter (params::hostBypassId))
 {
+    state.addParameterListener (params::tapId, this);
+    startTimerHz (20);
+}
+
+RackDelayProcessor::~RackDelayProcessor()
+{
+    stopTimer();
+    state.removeParameterListener (params::tapId, this);
+}
+
+void RackDelayProcessor::parameterChanged (const juce::String&, float)
+{
+    if (restoringState.load (std::memory_order_relaxed))
+        return;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        setTapTempo (tapsByHand.tap (juce::Time::getMillisecondCounterHiRes() * 0.001));
+    else
+        automatedTempo.store (tapsByAutomation.tap (secondsProcessed), std::memory_order_relaxed); // the timer passes it on
+}
+
+void RackDelayProcessor::timerCallback() { setTapTempo (automatedTempo.exchange (0.0, std::memory_order_relaxed)); }
+
+void RackDelayProcessor::setTapTempo (double bpm)
+{
+    if (bpm > 0.0)
+        if (auto* p = state.getParameter (params::tapTempoId))
+            p->setValueNotifyingHost (p->convertTo0to1 (static_cast<float> (bpm)));
+}
+
+void RackDelayProcessor::updateHostTempo()
+{
+    // The last known tempo stays in use if the host stops reporting one.
+    if (const auto* head = getPlayHead())
+        if (const auto position = head->getPosition())
+            if (const auto bpm = position->getBpm(); bpm.hasValue() && *bpm > 0.0)
+                hostBpm = *bpm;
 }
 
 void RackDelayProcessor::prepareToPlay (double sampleRate, int)
 {
-    engine.setParameters (reader.read());
+    engine.setParameters (reader.read (hostBpm));
     engine.prepare (sampleRate);
     setLatencySamples (engine.getLatencySamples());
 }
@@ -32,13 +70,16 @@ void RackDelayProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     const int inputs = juce::jmin (getTotalNumInputChannels(), rackdelay::DelayEngine::maxChannels);
     const int numSamples = buffer.getNumSamples();
 
-    engine.setParameters (reader.read());
-    engine.process (buffer.getArrayOfWritePointers(), inputs, numSamples);
+    updateHostTempo();
+    const auto delay = reader.delay (hostBpm);
+    delayMs.store (static_cast<float> (delay.milliseconds), std::memory_order_relaxed);
+    noteShortened.store (delay.halvings > 0, std::memory_order_relaxed);
+
+    engine.setParameters (reader.read (hostBpm));
+    engine.process (buffer.getArrayOfWritePointers(), inputs, juce::jmin (getTotalNumOutputChannels(), rackdelay::DelayEngine::maxChannels), numSamples);
+    secondsProcessed += numSamples / getSampleRate();
     headroomDb.store (engine.takeHeadroomDb(), std::memory_order_relaxed);
     modulationLed.store (engine.isModulationLedOn(), std::memory_order_relaxed);
-
-    for (int ch = inputs; ch < getTotalNumOutputChannels(); ++ch)
-        buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
 }
 
 double RackDelayProcessor::getTailLengthSeconds() const
@@ -68,7 +109,11 @@ void RackDelayProcessor::setStateInformation (const void* data, int size)
 {
     if (const auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (state.state.getType()))
+        {
+            restoringState.store (true, std::memory_order_relaxed); // restoring the TAP switch is not a tap
             state.replaceState (juce::ValueTree::fromXml (*xml));
+            restoringState.store (false, std::memory_order_relaxed);
+        }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RackDelayProcessor(); }

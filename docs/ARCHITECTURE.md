@@ -23,7 +23,8 @@ RackDelay/
 │   │   ├── AnalogOutputStage.h   output amplifier
 │   │   ├── OversampledShaper.h   low-alias clipping
 │   │   ├── ModulationEngine.h    LFO, random, envelope follower, shaping
-│   │   └── StereoRouter.h *                                                         Phase 6
+│   │   ├── StereoRouter.h        output modes as sets of smoothed gains
+│   │   └── TempoSync.h           note lengths, tap tempo
 │   └── src/
 ├── plugin/                       thin JUCE wrapper: parameters, buses, state
 │   ├── PresetManager.* *                                                            Phase 7
@@ -32,6 +33,7 @@ RackDelay/
 │   ├── DspTests.cpp              timing, stability, real-time safety
 │   ├── RegenerationTests.cpp     feedback, HIGH/LOW, INV, HOLD
 │   ├── ModulationTests.cpp       LFO, random, envelope, stereo clock
+│   ├── OutputTests.cpp           output modes, tempo sync, tap tempo
 │   ├── HardwareTests.cpp         model against KORG's published figures
 │   └── PluginHostTest.cpp        loads the built VST3 as a host would
 ├── demo/                         listening demo rendered with the plugin's DSP
@@ -68,7 +70,7 @@ This follows the service manual's block diagram. It differs from the brief's sec
  Clock control:  triangle / square / random / envelope ─► INTENSITY ─► VCO ─► memory clock
 ```
 
-Built so far: everything except the −MIX and DIRECT outputs and the DELAY MOD control input.
+Built so far: everything except the DELAY MOD control input.
 
 ## 3. The main design decision: work in the hardware's clock domain
 
@@ -89,11 +91,25 @@ The cost is a fixed latency of about 2.3 ms (109 samples at 48 kHz), including t
 | LOW / HIGH filters | Inside the feedback loop, frequencies unknown | 125/250/500 Hz and 8/4/2 kHz, in the **whole delayed path** | Follow the hardware: the first echo is filtered once, and each repeat again |
 | Preamp | Progressive soft saturation | TL072 op-amps, 0.005 % distortion, then hard clipping | **Decided:** Original Preamp follows the schematic and is the default. Warm Drive is a separate extension |
 | Polarity | One INV control | **Two**: one in the feedback loop, one at the output | Provide both |
-| +/− MIX stereo | Must stay mono-compatible | The owner's manual warns that the effect cancels in mono | Provide it as on the hardware, flagged; use DIRECT / +MIX as the mono-safe mode |
+| +/− MIX stereo | Must stay mono-compatible | The owner's manual warns that the effect cancels in mono | **Done:** provided as on the hardware. Stereo, Mono and Direct / +Mix all survive in mono; +Mix / −Mix cannot, by its nature |
 | HOLD | Freeze current memory | Always loops the full 1023 ms | Follow the hardware |
 | Modulation depth | Not specified | The two manuals **conflict**; see below | **Decided:** service manual range, provisional, set in `ClockCalibration`  |
 
 **Modulation conflict.** The owner's manual says modulation only ever shortens the delay, down to half the displayed time. The service manual calibrates the clock at 64 kHz with no modulation, sweeping 40 to 78 kHz at full intensity. That means 1.60× to 0.82× the displayed time. Both span about 2:1. The service manual gives factory measurement limits, so it takes priority. A measurement on a real unit would settle it.
+
+### Output modes and timing
+
+| Output mode | Left | Right | In mono |
+|---|---|---|---|
+| Stereo (default) | left path, +MIX | right path, +MIX | Effect stays |
+| Mono | +MIX | +MIX | Effect stays |
+| Direct / +Mix | DIRECT | +MIX | Effect stays. At BALANCE 10: direct left, effect right |
+| +Mix / −Mix | +MIX | −MIX | Effect disappears; the direct sound stays |
+
+- The last three are the hardware's own connections. The hardware is mono, so a stereo track is summed to mono for them.
+- A mono track always gets +MIX, whatever the mode.
+- In sync, a note longer than 1023 ms is halved until it fits. The memory has the original's size, and a halved note stays in time.
+- Sync sets DELAY TIME only. HOLD still loops 1023 ms, as on the hardware, and modulation still moves the delay around the synced value.
 
 ## 5. Technical assumptions
 
@@ -119,7 +135,7 @@ The Pedal owner's manual supplied with the project was not used.
 | 3 ✔ | Range-switched converter, emphasis, both low-pass filters, input and output stages, headroom meter | Published figures: 94 dB range, 0.03 % distortion, −3 dB at 17 kHz, clip levels |
 | 4 ✔ | Feedback, HIGH/LOW filters, both INV switches, HOLD | Oscillation starts at about 7; filter curves match the published graph; bounded at 10 |
 | 5 ✔ | Four waveforms, intensity, rate | 0.1–16 Hz; 40/78 kHz limits; envelope decay matches the service figure |
-| 6 | Stereo modes, tempo sync, tap | Routing and mono-sum tests; sync above 1023 ms handled explicitly |
+| 6 ✔ | Stereo modes, tempo sync, tap | Routing and mono-sum tests; sync above 1023 ms handled explicitly |
 | 7 | Presets and 50 factory programs | Start from the nine programs in the owner's manual; round-trip tests |
 | 8 | Front panel | Readable at several scales. An original design in 1980s rack style, without KORG's name, logo or copied artwork |
 | 9 | Optimisation, soak tests, full validation | pluginval and auval; Logic and Windows host checks |

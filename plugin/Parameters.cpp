@@ -5,9 +5,9 @@ namespace
 constexpr int version = 1;
 juce::ParameterID id (const char* name) { return { name, version }; }
 
-std::unique_ptr<juce::AudioParameterChoice> choice (const char* name, const char* title, juce::StringArray items)
+std::unique_ptr<juce::AudioParameterChoice> choice (const char* name, const char* title, juce::StringArray items, int initial = 0)
 {
-    return std::make_unique<juce::AudioParameterChoice> (id (name), title, items, 0);
+    return std::make_unique<juce::AudioParameterChoice> (id (name), title, items, initial);
 }
 }
 
@@ -40,6 +40,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
     extensions->addChild (std::make_unique<Bool> (id ("preampOn"), "Preamp", true));
     extensions->addChild (choice ("preampMode", "Preamp Mode", { "Original Preamp", "Warm Drive" }));
     extensions->addChild (choice ("converter", "Converter", { "Original", "Clean" }));
+    extensions->addChild (choice ("outputMode", "Output Mode", { "Stereo", "Mono", "Direct / +Mix", "+Mix / -Mix" }));
+
+    juce::StringArray notes;
+    for (const auto& note : rackdelay::noteLengths)
+        notes.add (note.name);
+    extensions->addChild (choice ("timeMode", "Time Mode", { "Milliseconds", "Host Sync", "Tap Tempo" }));
+    extensions->addChild (choice ("syncNote", "Sync Note", notes, 2));
+    extensions->addChild (std::make_unique<Float> (id (tapTempoId), "Tap Tempo",
+                                                   juce::NormalisableRange<float> (static_cast<float> (rackdelay::TapTempo::slowest), static_cast<float> (rackdelay::TapTempo::fastest), 0.1f), 120.0f,
+                                                   juce::AudioParameterFloatAttributes().withLabel ("BPM")));
+    // Every change of this switch, on or off, counts as one tap.
+    extensions->addChild (std::make_unique<Bool> (id (tapId), "Tap", false));
     extensions->addChild (std::make_unique<Float> (id ("outputTrim"), "Output Trim", juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
                                                    juce::AudioParameterFloatAttributes().withLabel ("dB")));
     extensions->addChild (std::make_unique<Bool> (id (hostBypassId), "Bypass", false));
@@ -56,12 +68,25 @@ params::Reader::Reader (juce::AudioProcessorValueTreeState& s)
       frequency (s.getRawParameterValue ("frequency")), balance (s.getRawParameterValue ("balance")), outputInvert (s.getRawParameterValue ("outputInvert")),
       effectBypass (s.getRawParameterValue ("effectBypass")), outputAttenuator (s.getRawParameterValue ("outputAttenuator")),
       preampOn (s.getRawParameterValue ("preampOn")), preampMode (s.getRawParameterValue ("preampMode")),
-      converter (s.getRawParameterValue ("converter")), outputTrim (s.getRawParameterValue ("outputTrim")),
+      converter (s.getRawParameterValue ("converter")), outputMode (s.getRawParameterValue ("outputMode")),
+      timeMode (s.getRawParameterValue ("timeMode")), syncNote (s.getRawParameterValue ("syncNote")),
+      tapTempo (s.getRawParameterValue (tapTempoId)), outputTrim (s.getRawParameterValue ("outputTrim")),
       hostBypass (s.getRawParameterValue (hostBypassId))
 {
 }
 
-rackdelay::EngineParameters params::Reader::read() const noexcept
+rackdelay::SyncedDelay params::Reader::delay (double hostBpm) const noexcept
+{
+    const auto mode = static_cast<TimeMode> (juce::roundToInt (timeMode->load (std::memory_order_relaxed)));
+    if (mode == TimeMode::milliseconds)
+        return { delayTime->load (std::memory_order_relaxed), 0 };
+
+    const double tapped = tapTempo->load (std::memory_order_relaxed);
+    return rackdelay::syncedDelay (mode == TimeMode::hostSync && hostBpm > 0.0 ? hostBpm : tapped,
+                                   juce::roundToInt (syncNote->load (std::memory_order_relaxed)));
+}
+
+rackdelay::EngineParameters params::Reader::read (double hostBpm) const noexcept
 {
     const auto value = [] (Value v) { return v->load (std::memory_order_relaxed); };
     const auto isOn = [&] (Value v) { return value (v) > 0.5f; };
@@ -71,7 +96,7 @@ rackdelay::EngineParameters params::Reader::read() const noexcept
     p.input.level = value (inputLevel);
     p.input.preampOn = isOn (preampOn);
     p.input.mode = isOn (preampMode) ? rackdelay::PreampMode::warmDrive : rackdelay::PreampMode::original;
-    p.delayMs = value (delayTime);
+    p.delayMs = delay (hostBpm).milliseconds;
     p.feedback = value (feedback);
     p.feedbackInvert = isOn (feedbackInvert);
     p.lowFilter = juce::roundToInt (value (lowFilter));
@@ -83,6 +108,7 @@ rackdelay::EngineParameters params::Reader::read() const noexcept
     p.outputInvert = isOn (outputInvert);
     p.converter = isOn (converter) ? rackdelay::ConverterMode::clean : rackdelay::ConverterMode::original;
     p.balance = value (balance) * 0.1f;
+    p.outputMode = static_cast<rackdelay::OutputMode> (juce::roundToInt (value (outputMode)));
     p.effectBypass = isOn (effectBypass);
     p.outputAttenuator = juce::roundToInt (value (outputAttenuator));
     p.outputTrimDb = value (outputTrim);

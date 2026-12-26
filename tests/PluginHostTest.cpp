@@ -80,6 +80,8 @@ TEST ("defaults are the authentic settings")
     const auto text = [&] (const char* n) { auto* q = find (*p, n); return q == nullptr ? juce::String ("missing") : q->getText (q->getValue(), 64); };
     CHECK (text ("Preamp Mode") == "Original Preamp", "preamp default is %s", text ("Preamp Mode").toRawUTF8());
     CHECK (text ("Converter") == "Original", "converter default is %s", text ("Converter").toRawUTF8());
+    CHECK (text ("Time Mode") == "Milliseconds", "time mode default is %s", text ("Time Mode").toRawUTF8());
+    CHECK (text ("Output Mode") == "Stereo", "output mode default is %s", text ("Output Mode").toRawUTF8());
     CHECK (text ("Input Attenuator") == "+4 dBm", "input default is %s", text ("Input Attenuator").toRawUTF8());
 }
 
@@ -119,6 +121,51 @@ TEST ("modulation reaches the engine, identically in both channels")
     };
     const auto still = render (0.0f), moving = render (1.0f); CHECK (! still.empty() && ! moving.empty(), "channels differ"); if (still.size() != moving.size()) return;
     float difference = 0; for (size_t i = 10000; i < still.size(); ++i) difference = juce::jmax (difference, std::abs (still[i] - moving[i])); CHECK (difference > 0.05f, "intensity has no effect: %.4f", difference);
+}
+
+namespace
+{
+struct SongTempo final : juce::AudioPlayHead
+{
+    double bpm = 120.0;
+    juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setIsPlaying (true); return i; }
+};
+void choose (juce::AudioProcessor& p, const char* name, const char* item)
+{
+    auto* q = find (p, name); CHECK (q != nullptr, "%s is missing", name); if (q == nullptr) return;
+    q->setValue (q->getValueForText (item)); CHECK (q->getText (q->getValue(), 64) == item, "%s will not take %s", name, item);
+}
+}
+
+TEST ("host sync follows the song's tempo, tap tempo its own, and milliseconds ignore both")
+{
+    auto p = load (48000.0, 512); if (! p) { CHECK (false, "could not load"); return; }
+    SongTempo song; p->setPlayHead (&song); find (*p, "Effect Balance")->setValue (1.0f); find (*p, "Feedback")->setValue (0.0f); find (*p, "Delay Time")->setValue (0.0f);
+    const auto echo = [&] { p->prepareToPlay (48000.0, 512); echoPosition (*p, 2, 0, 4800); p->reset(); return echoPosition (*p, 2, 0, 52000); };
+    const int zero = echo(); CHECK (echo() == zero, "milliseconds mode moved with the tempo");
+    choose (*p, "Time Mode", "Host Sync"); choose (*p, "Sync Note", "1/8 dotted"); CHECK (echo() - zero == 18000, "1/8 dotted at 120: %d samples", echo() - zero);
+    song.bpm = 100.0; CHECK (echo() - zero == 21600, "1/8 dotted at 100: %d samples", echo() - zero); choose (*p, "Sync Note", "1/1"); CHECK (echo() - zero == 28800, "1/1 at 100 must be halved twice: %d samples", echo() - zero);
+    choose (*p, "Time Mode", "Tap Tempo"); choose (*p, "Sync Note", "1/4"); find (*p, "Tap Tempo")->setValue ((150.0f - 30.0f) / 270.0f); CHECK (echo() - zero == 19200, "1/4 at a tapped 150: %d samples", echo() - zero);
+
+    // Four taps, 0.4 s apart: each one flips the switch.
+    juce::AudioBuffer<float> b (2, 64); juce::MidiBuffer midi; find (*p, "Tap Tempo")->setValue (0.0f);
+    for (int k = 0; k < 4; ++k) { find (*p, "Tap")->setValue (k % 2 == 0 ? 1.0f : 0.0f); b.clear(); p->processBlock (b, midi); juce::Thread::sleep (400); }
+    b.clear(); p->processBlock (b, midi); const int tapped = echo() - zero; CHECK (std::abs (tapped - 19200) < 700, "tapping 150 BPM gave %d samples", tapped); p->setPlayHead (nullptr);
+}
+
+TEST ("output modes reach both outputs")
+{
+    auto p = load (48000.0, 512); if (! p) { CHECK (false, "could not load"); return; }
+    find (*p, "Effect Balance")->setValue (0.5f); find (*p, "Feedback")->setValue (0.0f); find (*p, "Delay Time")->setValue (100.0f / 1023.0f); juce::MidiBuffer midi;
+    const auto echoes = [&] (const char* mode)
+    {
+        choose (*p, "Output Mode", mode); p->prepareToPlay (48000.0, 512); juce::AudioBuffer<float> b (2, 512); for (int k = 0; k < 10; ++k) { b.clear(); p->processBlock (b, midi); } p->reset(); std::pair<float, float> peaks;
+        for (int k = 0; k < 14; ++k) { b.clear(); if (k == 0) { b.setSample (0, 0, 0.5f); b.setSample (1, 0, 0.5f); } p->processBlock (b, midi); if (k > 5) for (int i = 0; i < 512; ++i) { if (std::abs (b.getSample (0, i)) > std::abs (peaks.first)) peaks.first = b.getSample (0, i); if (std::abs (b.getSample (1, i)) > std::abs (peaks.second)) peaks.second = b.getSample (1, i); } }
+        return peaks;
+    };
+    const auto stereo = echoes ("Stereo"), split = echoes ("Direct / +Mix"), wide = echoes ("+Mix / -Mix");
+    CHECK (stereo.first > 0.05f && juce::approximatelyEqual (stereo.first, stereo.second), "stereo: %.4f %.4f", stereo.first, stereo.second);
+    CHECK (std::abs (split.first) < 1.0e-4f && split.second > 0.05f, "direct / +mix: %.4f %.4f", split.first, split.second); CHECK (wide.first > 0.05f && std::abs (wide.first + wide.second) < 1.0e-4f, "+mix / -mix: %.4f %.4f", wide.first, wide.second);
 }
 
 TEST ("state survives save and restore, and damaged state is ignored")

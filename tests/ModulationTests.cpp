@@ -101,9 +101,9 @@ TEST ("vibrato bends pitch by the amount the clock sweep predicts")
 TEST ("both stereo channels share one clock")
 {
     const auto left = tone (330.0, 2.0, 0.3f); Audio l = left, r = left, quiet (left.size(), 0.0f); for (size_t i = 0; i < quiet.size(); ++i) quiet[i] = left[i] * 0.01f;
-    auto p = wet (8.0, { Waveform::envelope, 10.0f, 0.0f }); DelayEngine e; e.setParameters (p); e.prepare (fs); float* pair[] { l.data(), r.data() }; e.process (pair, 2, static_cast<int> (l.size()));
+    auto p = wet (8.0, { Waveform::envelope, 10.0f, 0.0f }); DelayEngine e; e.setParameters (p); e.prepare (fs); float* pair[] { l.data(), r.data() }; e.process (pair, 2, 2, static_cast<int> (l.size()));
     CHECK (l == r, "identical channels diverged"); CHECK (l == run (p, left), "stereo differs from the mono unit");
-    l = left; r = quiet; p.converter = ConverterMode::clean; DelayEngine u; u.setParameters (p); u.prepare (fs); float* mixed[] { l.data(), r.data() }; u.process (mixed, 2, static_cast<int> (l.size()));
+    l = left; r = quiet; p.converter = ConverterMode::clean; DelayEngine u; u.setParameters (p); u.prepare (fs); float* mixed[] { l.data(), r.data() }; u.process (mixed, 2, 2, static_cast<int> (l.size()));
     double worst = 0; for (size_t i = 0; i < l.size(); ++i) worst = std::max (worst, static_cast<double> (std::abs (l[i] * 0.01f - r[i]))); CHECK (worst < 1.0e-5, "a quiet channel is delayed differently: %.6f", worst);
 }
 
@@ -122,5 +122,5 @@ TEST ("deep flanging with high feedback stays stable, also over HOLD")
 TEST ("cost of stereo with full modulation")
 {
     auto p = wet (20.0, { Waveform::triangle, 10.0f, 8.0f }); p.feedback = 5.0f; DelayEngine e; e.setParameters (p); e.prepare (fs); auto l = tone (300.0, 10.0), r = l; float* pair[] { l.data(), r.data() }; const auto t = std::chrono::steady_clock::now();
-    e.process (pair, 2, static_cast<int> (l.size())); const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(); CHECK (s < 5.0, "%.1f s for 10 s of audio", s); std::printf ("  stereo at 48 kHz: %.1f %% of one core on this machine\n", s * 10.0);
+    e.process (pair, 2, 2, static_cast<int> (l.size())); const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(); CHECK (s < 5.0, "%.1f s for 10 s of audio", s); std::printf ("  stereo at 48 kHz: %.1f %% of one core on this machine\n", s * 10.0);
 }

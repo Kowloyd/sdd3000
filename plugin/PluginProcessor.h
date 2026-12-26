@@ -1,12 +1,16 @@
 #pragma once
 #include "Parameters.h"
+#include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 /** Thin wrapper: maps host parameters and buses on to the JUCE-free engine. */
-class RackDelayProcessor final : public juce::AudioProcessor
+class RackDelayProcessor final : public juce::AudioProcessor,
+                                 private juce::AudioProcessorValueTreeState::Listener,
+                                 private juce::Timer
 {
 public:
     RackDelayProcessor();
+    ~RackDelayProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
     void releaseResources() override {}
@@ -29,6 +33,12 @@ public:
     /** State of the FREQUENCY LED, for the front panel. Any thread. */
     bool isModulationLedOn() const noexcept { return modulationLed.load (std::memory_order_relaxed); }
 
+    /** The delay time actually set, in ms, after tempo sync. For the display. Any thread. */
+    float getDelayMs() const noexcept { return delayMs.load (std::memory_order_relaxed); }
+
+    /** True when the chosen note is too long for the memory and a shorter one is used. */
+    bool isSyncNoteShortened() const noexcept { return noteShortened.load (std::memory_order_relaxed); }
+
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -39,11 +49,26 @@ public:
     void setStateInformation (const void*, int) override;
 
 private:
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void timerCallback() override;
+    void updateHostTempo();
+    void setTapTempo (double bpm);
+
     juce::AudioProcessorValueTreeState state;
     params::Reader reader;
     juce::AudioProcessorParameter* bypassParameter = nullptr;
     std::atomic<float> headroomDb { -100.0f };
     std::atomic<bool> modulationLed { false };
+    std::atomic<float> delayMs { 0.0f };
+    std::atomic<bool> noteShortened { false };
+
+    // A tap from the user is timed by the wall clock, an automated one by the song's own
+    // samples, so that offline renders are exact. Each has its own history and thread.
+    rackdelay::TapTempo tapsByHand, tapsByAutomation;
+    std::atomic<double> automatedTempo { 0.0 };
+    std::atomic<bool> restoringState { false };
+    double secondsProcessed = 0.0;
+    double hostBpm = 0.0;
     rackdelay::DelayEngine engine;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackDelayProcessor)

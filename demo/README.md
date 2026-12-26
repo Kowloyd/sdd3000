@@ -9,4 +9,4 @@ python3 demo/make_demo.py out build/dsp-only/tests/OfflineRender
 
 It needs NumPy, SciPy and ffmpeg. `presets.json` lists the settings. Those with a `korg` number are the nine programs in the owner's manual's setting chart. All instruments are synthesised in `instruments.py`; there are no third-party samples.
 
-The wide presets use the unit's +MIX and -MIX outputs, made here in two passes. The plugin gets those outputs in Phase 6.
+In `presets.json`, `stereo` names the output mode: `WIDE` is +MIX / -MIX and `SPLIT` is DIRECT / +MIX.

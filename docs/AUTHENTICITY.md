@@ -51,6 +51,11 @@ No behaviour has been compared with a real unit yet. "Verified" means verified a
 | Random values evenly spread | ESTIMATE | The noise level is not documented |
 | Random sequence restarts on reset, so renders repeat | EXTENSION, always on | The unit's noise is truly random |
 | In stereo, one clock for both channels; the envelope follows the louder one | EXTENSION | The original is mono |
+| DIRECT, +MIX and −MIX outputs; output INV acts on +MIX only | VERIFIED | Owner's manual, Output Section |
+| Direct / +Mix and +Mix / −Mix modes | VERIFIED | The manual's stereo "A" and "B" connections |
+| All three outputs at the same level | ESTIMATE | The summing resistors differ slightly between outputs |
+| Stereo mode with two separate paths; stereo tracks summed to mono in the other modes | EXTENSION | The original is mono |
+| Host tempo sync and tap tempo | EXTENSION | Off by default; the default is the original's milliseconds |
 | Balance curve: linear, equal parts at 5 | ESTIMATE | The pot and gain values suggest the real curve is slightly different |
 | HEADROOM meter zero point | ESTIMATE | Set so that the red LED means clipping; the LED driver reference is unreadable |
 | 0 dBFS = +22 dBm | ESTIMATE | Our choice; places +4 dBm at −18 dBFS |

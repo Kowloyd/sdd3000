@@ -223,12 +223,14 @@ TEST ("extreme parameters and bad input never produce NaN or runaway")
             p.input.attenuator = static_cast<int> (d (rng) * 5.0) - 1; p.input.level = static_cast<float> (d (rng) * 30.0 - 10.0); p.input.preampOn = d (rng) > 0.2;
             p.input.mode = d (rng) > 0.5 ? PreampMode::warmDrive : PreampMode::original; p.converter = d (rng) > 0.5 ? ConverterMode::clean : ConverterMode::original;
             p.outputAttenuator = static_cast<int> (d (rng) * 5.0) - 1;
-            p.feedback = static_cast<float> (d (rng) * 14.0 - 2.0); p.feedbackInvert = d (rng) > 0.5; p.outputInvert = d (rng) > 0.5; p.hold = d (rng) > 0.8;
+            p.feedback = static_cast<float> (d (rng) * 14.0 - 2.0); p.feedbackInvert = d (rng) > 0.5; p.outputInvert = d (rng) > 0.5; p.hold = d (rng) > 0.8; p.outputMode = static_cast<OutputMode> (static_cast<int> (d (rng) * 4.0));
             p.lowFilter = static_cast<int> (d (rng) * 6.0) - 1; p.highFilter = static_cast<int> (d (rng) * 6.0) - 1; if (i % 50 == 0) p.delayMs = nan;
             e.setParameters (p);
             for (auto& v : b) v = static_cast<float> (d (rng) * 2.0 - 1.0);
             b[3] = nan; b[4] = inf; b[5] = -inf; b[6] = 1.0e-42f; b[7] = 1.0e30f;
-            e.process (b.data(), b.data(), static_cast<int> (b.size()));
+            auto right = b; float* pair[] { b.data(), right.data() }; const int outputs = i % 3 == 0 ? 1 : 2; // buses change too
+            e.process (pair, i % 3 == 2 ? 2 : 1, outputs, static_cast<int> (b.size()));
+            if (outputs == 2) for (float v : right) ok = ok && std::isfinite (v);
             for (float v : b) ok = ok && std::isfinite (v) && std::abs (v) < 1.0e31f;
         }
         CHECK (ok, "bad output at %.0f Hz", fs);
