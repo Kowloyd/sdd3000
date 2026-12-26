@@ -1,15 +1,24 @@
 name: build
-# Manual only: Actions tab > build > Run workflow. Pushing never starts a build.
-on: workflow_dispatch
+# Manual only: Actions tab > build > Run workflow, then choose the platform.
+# Pushing never starts a build.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options: [windows, macos, linux, all]
+        default: windows
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-14, preset: mac-universal }
-          - { os: windows-2022, preset: windows }
-          - { os: ubuntu-24.04, preset: linux }
+        include: ${{ fromJSON(
+          inputs.platform == 'windows' && '[{"os":"windows-2022","preset":"windows"}]' ||
+          inputs.platform == 'macos' && '[{"os":"macos-14","preset":"mac-universal"}]' ||
+          inputs.platform == 'linux' && '[{"os":"ubuntu-24.04","preset":"linux"}]' ||
+          '[{"os":"windows-2022","preset":"windows"},{"os":"macos-14","preset":"mac-universal"},{"os":"ubuntu-24.04","preset":"linux"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +28,15 @@ jobs:
           sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev \
             libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxrender-dev libxcomposite-dev libgl1-mesa-dev xvfb
       - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }} --parallel
+      - id: compile
+        run: cmake --build --preset ${{ matrix.preset }} --parallel
       - if: runner.os != 'Linux'
         run: ctest --preset ${{ matrix.preset }}
       - if: runner.os == 'Linux'
         run: xvfb-run -a ctest --preset linux
-      - uses: actions/upload-artifact@v4
+      # Kept even when a test fails, so that the failure can be examined.
+      - if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.preset }}
+          name: RackDelay-${{ matrix.preset }}
           path: build/${{ matrix.preset }}/plugin/RackDelayPlugin_artefacts/Release
