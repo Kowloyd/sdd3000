@@ -1,5 +1,6 @@
 #pragma once
 #include "Parameters.h"
+#include "PresetManager.h"
 #include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -9,7 +10,8 @@ class RackDelayProcessor final : public juce::AudioProcessor,
                                  private juce::Timer
 {
 public:
-    RackDelayProcessor();
+    /** `presetFolder` is only given by tests; hosts use the user's own folder. */
+    explicit RackDelayProcessor (juce::File presetFolder = PresetManager::defaultUserFolder());
     ~RackDelayProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
@@ -39,11 +41,15 @@ public:
     /** True when the chosen note is too long for the memory and a shorter one is used. */
     bool isSyncNoteShortened() const noexcept { return noteShortened.load (std::memory_order_relaxed); }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    /** The factory bank, as the Audio Unit's own preset menu. VST3 has the plug-in's browser only,
+        because there a program list would add an automatable parameter to every session.        */
+    int getNumPrograms() override;
+    int getCurrentProgram() override;
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
     void changeProgramName (int, const juce::String&) override {}
+
+    PresetManager& getPresets() noexcept { return presets; }
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -56,6 +62,7 @@ private:
 
     juce::AudioProcessorValueTreeState state;
     params::Reader reader;
+    PresetManager presets;
     juce::AudioProcessorParameter* bypassParameter = nullptr;
     std::atomic<float> headroomDb { -100.0f };
     std::atomic<bool> modulationLed { false };

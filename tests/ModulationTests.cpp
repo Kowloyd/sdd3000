@@ -124,3 +124,15 @@ TEST ("cost of stereo with full modulation")
     auto p = wet (20.0, { Waveform::triangle, 10.0f, 8.0f }); p.feedback = 5.0f; DelayEngine e; e.setParameters (p); e.prepare (fs); auto l = tone (300.0, 10.0), r = l; float* pair[] { l.data(), r.data() }; const auto t = std::chrono::steady_clock::now();
     e.process (pair, 2, 2, static_cast<int> (l.size())); const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(); CHECK (s < 5.0, "%.1f s for 10 s of audio", s); std::printf ("  stereo at 48 kHz: %.1f %% of one core on this machine\n", s * 10.0);
 }
+
+TEST ("a square wave switches the pitch without a click")
+{
+    // The clock jumps from 40 to 78 kHz at once. The output may only become steeper, never jump.
+    for (int low : { 0, 3 })
+        for (int high : { 0, 3 })
+        {
+            auto p = wet (100.0, { Waveform::square, 10.0f, 5.4f }); p.lowFilter = low; p.highFilter = high; const auto y = run (p, tone (100.0, 3.0)); double steepest = 0;
+            for (size_t i = 30000; i + 1 < y.size(); ++i) steepest = std::max (steepest, static_cast<double> (std::abs (y[i + 1] - y[i])));
+            const double sine = 0.1 * 2.0 * pi * 100.0 / fs * 1.95; CHECK (steepest < sine * 1.5, "LOW %d HIGH %d: step %.4f, the tone alone reaches %.4f", low, high, steepest, sine);
+        }
+}

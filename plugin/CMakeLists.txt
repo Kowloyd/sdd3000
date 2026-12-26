@@ -16,7 +16,17 @@ juce_add_plugin(RackDelayPlugin
     MICROPHONE_PERMISSION_TEXT "Audio input is processed by the delay."
     COPY_PLUGIN_AFTER_BUILD ${RACKDELAY_INSTALL_PLUGIN})
 
-target_sources(RackDelayPlugin PRIVATE PluginProcessor.cpp Parameters.cpp)
+juce_add_binary_data(RackDelayPresetData
+    HEADER_NAME RackDelayPresets.h
+    NAMESPACE RackDelayPresets
+    SOURCES ../presets/factory.json)
+
+target_sources(RackDelayPlugin PRIVATE
+    Parameters.cpp
+    PluginEditor.cpp
+    PluginProcessor.cpp
+    PresetBar.cpp
+    PresetManager.cpp)
 
 target_compile_definitions(RackDelayPlugin PUBLIC
     JUCE_WEB_BROWSER=0
@@ -24,5 +34,5 @@ target_compile_definitions(RackDelayPlugin PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(RackDelayPlugin
-    PRIVATE rackdelay_dsp juce::juce_audio_utils
+    PRIVATE rackdelay_dsp RackDelayPresetData juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)

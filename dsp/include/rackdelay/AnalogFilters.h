@@ -30,17 +30,21 @@ struct BiquadCoefficients
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
 };
 
-/** Transposed direct form II. */
+/** Direct form I: the memory holds real input and output values, not scaled internal states.
+
+    That matters because the coefficients jump whenever a square wave switches the clock. The
+    analogue filter's output does not jump then, and with this form neither does ours; with
+    the usual transposed form every switch would produce a click.                           */
 class Biquad
 {
 public:
-    void reset() noexcept { s1 = s2 = 0.0f; }
+    void reset() noexcept { x1 = x2 = y1 = y2 = 0.0f; }
 
     float process (float x, const BiquadCoefficients& c) noexcept
     {
-        const float y = c.b0 * x + s1;
-        s1 = flush (c.b1 * x - c.a1 * y + s2);
-        s2 = flush (c.b2 * x - c.a2 * y);
+        const float y = flush (c.b0 * x + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2);
+        x2 = x1; x1 = x;
+        y2 = y1; y1 = y;
         return y;
     }
 
@@ -48,7 +52,7 @@ private:
     /** Ends the decay at -300 dB, so silence never costs denormal arithmetic, whatever the host's CPU flags. */
     static float flush (float v) noexcept { return std::abs (v) < 1.0e-15f ? 0.0f : v; }
 
-    float s1 = 0.0f, s2 = 0.0f;
+    float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
 };
 
 /** Removes DC the way a coupling capacitor does. The corner sits at a few hertz, so its small

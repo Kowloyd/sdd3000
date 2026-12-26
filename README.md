@@ -2,7 +2,7 @@
 
 A proprietary, independent recreation of a 1982 rack digital delay. C++17, JUCE 9, VST3 / AU / Standalone.
 
-**Status: Phases 1 to 6 of 9 are done.** The whole signal path of the hardware works, with its DIRECT, +MIX and −MIX outputs, plus host tempo sync and tap tempo. Not in yet: factory presets and the designed front panel. Until then the window is a plain list of controls, all of them live.
+**Status: Phases 1 to 7 of 9 are done.** The whole signal path of the hardware works, with tempo sync, 50 factory presets and user presets. Still to come: the designed front panel and the final optimisation and validation. Until then the window is a preset bar over a plain list of controls, all of them live.
 
 ## Build
 

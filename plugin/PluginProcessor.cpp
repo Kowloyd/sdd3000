@@ -1,12 +1,15 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include <limits>
+#include <utility>
 
-RackDelayProcessor::RackDelayProcessor()
+RackDelayProcessor::RackDelayProcessor (juce::File presetFolder)
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "RackDelayState", params::createLayout()),
       reader (state),
+      presets (state, std::move (presetFolder)),
       bypassParameter (state.getParameter (params::hostBypassId))
 {
     state.addParameterListener (params::tapId, this);
@@ -95,8 +98,21 @@ double RackDelayProcessor::getTailLengthSeconds() const
 
 juce::AudioProcessorEditor* RackDelayProcessor::createEditor()
 {
-    // Every control shown is live. The designed panel replaces this in Phase 8.
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new RackDelayEditor (*this);
+}
+
+int RackDelayProcessor::getNumPrograms() { return wrapperType == wrapperType_AudioUnit ? presets.getNumFactoryPresets() : 1; }
+int RackDelayProcessor::getCurrentProgram() { const int i = presets.getCurrentIndex(); return i < getNumPrograms() ? juce::jmax (0, i) : 0; }
+
+void RackDelayProcessor::setCurrentProgram (int index)
+{
+    if (getNumPrograms() > 1 && juce::isPositiveAndBelow (index, getNumPrograms()))
+        presets.load (index);
+}
+
+const juce::String RackDelayProcessor::getProgramName (int index)
+{
+    return getNumPrograms() > 1 && juce::isPositiveAndBelow (index, getNumPrograms()) ? presets.getPresets()[static_cast<size_t> (index)].name : juce::String ("Default");
 }
 
 void RackDelayProcessor::getStateInformation (juce::MemoryBlock& destination)
@@ -111,6 +127,11 @@ void RackDelayProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (state.state.getType()))
         {
             restoringState.store (true, std::memory_order_relaxed); // restoring the TAP switch is not a tap
+            // Controls that a session from an older version does not mention must not keep the
+            // values they happen to have now.
+            for (auto* p : getParameters())
+                if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p); ranged != nullptr && xml->getChildByAttribute ("id", ranged->getParameterID()) == nullptr)
+                    ranged->setValueNotifyingHost (ranged->getDefaultValue());
             state.replaceState (juce::ValueTree::fromXml (*xml));
             restoringState.store (false, std::memory_order_relaxed);
         }

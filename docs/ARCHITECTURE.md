@@ -27,7 +27,9 @@ RackDelay/
 │   │   └── TempoSync.h           note lengths, tap tempo
 │   └── src/
 ├── plugin/                       thin JUCE wrapper: parameters, buses, state
-│   ├── PresetManager.* *                                                            Phase 7
+│   ├── PresetManager.*           factory bank, user presets, files
+│   ├── PresetBar.*               browser and Save, used in the window
+│   ├── PluginEditor.*            preset bar over a plain list of controls
 │   └── gui/ *                                                                       Phase 8
 ├── tests/
 │   ├── DspTests.cpp              timing, stability, real-time safety
@@ -35,7 +37,9 @@ RackDelay/
 │   ├── ModulationTests.cpp       LFO, random, envelope, stereo clock
 │   ├── OutputTests.cpp           output modes, tempo sync, tap tempo
 │   ├── HardwareTests.cpp         model against KORG's published figures
+│   ├── PresetTests.cpp           factory bank, files, session state, window
 │   └── PluginHostTest.cpp        loads the built VST3 as a host would
+├── presets/factory.json          the 50 factory presets, built into the plugin
 ├── demo/                         listening demo rendered with the plugin's DSP
 ├── tools/OfflineRender.cpp       command-line renderer
 ├── scripts/                      build.sh, build.bat
@@ -111,6 +115,17 @@ The cost is a fixed latency of about 2.3 ms (109 samples at 48 kHz), including t
 - In sync, a note longer than 1023 ms is halved until it fits. The memory has the original's size, and a halved note stays in time.
 - Sync sets DELAY TIME only. HOLD still loops 1023 ms, as on the hardware, and modulation still moves the delay around the synced value.
 
+### Presets
+
+- **Factory bank:** 50 presets in `presets/factory.json`, compiled into the plugin. They cannot be overwritten or lost. The first nine are the owner's manual's setting chart.
+- **User presets:** one `.rackpreset` file each, in plain JSON with choices stored as text. The same file works on macOS and Windows.
+  - macOS: `~/Library/Audio/Presets/Independent/RackDelay 64/`
+  - Windows: `%APPDATA%\Independent\RackDelay 64\Presets\`
+- **Not stored in a preset:** Bypass, TAP and the tapped tempo. They belong to the session.
+- **Other versions:** controls a file does not mention get their default. Unknown entries are ignored.
+- **Levels:** each factory preset's Output Trim was set by measurement, so that switching presets does not jump in loudness.
+- **Audio Unit:** the factory bank also appears as the host's own preset list. VST3 uses only the plugin's browser, because a program list there would add an automatable parameter.
+
 ## 5. Technical assumptions
 
 The full list, with the class of each behaviour, is in AUTHENTICITY.md.
@@ -136,6 +151,6 @@ The Pedal owner's manual supplied with the project was not used.
 | 4 ✔ | Feedback, HIGH/LOW filters, both INV switches, HOLD | Oscillation starts at about 7; filter curves match the published graph; bounded at 10 |
 | 5 ✔ | Four waveforms, intensity, rate | 0.1–16 Hz; 40/78 kHz limits; envelope decay matches the service figure |
 | 6 ✔ | Stereo modes, tempo sync, tap | Routing and mono-sum tests; sync above 1023 ms handled explicitly |
-| 7 | Presets and 50 factory programs | Start from the nine programs in the owner's manual; round-trip tests |
+| 7 ✔ | Presets and 50 factory programs | Start from the nine programs in the owner's manual; round-trip tests |
 | 8 | Front panel | Readable at several scales. An original design in 1980s rack style, without KORG's name, logo or copied artwork |
 | 9 | Optimisation, soak tests, full validation | pluginval and auval; Logic and Windows host checks |

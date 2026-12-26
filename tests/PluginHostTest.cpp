@@ -168,6 +168,12 @@ TEST ("output modes reach both outputs")
     CHECK (std::abs (split.first) < 1.0e-4f && split.second > 0.05f, "direct / +mix: %.4f %.4f", split.first, split.second); CHECK (wide.first > 0.05f && std::abs (wide.first + wide.second) < 1.0e-4f, "+mix / -mix: %.4f %.4f", wide.first, wide.second);
 }
 
+TEST ("VST3 offers its own preset browser and adds no program parameter")
+{
+    auto p = load (48000.0, 512); if (! p) { CHECK (false, "could not load"); return; }
+    for (auto* q : p->getParameters()) CHECK (! q->getName (64).containsIgnoreCase ("program"), "unexpected parameter %s", q->getName (64).toRawUTF8());
+}
+
 TEST ("state survives save and restore, and damaged state is ignored")
 {
     auto a = load (48000.0, 512), b = load (48000.0, 512); if (! a || ! b) { CHECK (false, "could not load"); return; }
