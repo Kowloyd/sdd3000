@@ -7,7 +7,10 @@ PresetBar::PresetBar (PresetManager& manager) : presets (manager)
     next.setTitle ("Next preset");
     name.setTitle ("Browse presets");
     for (auto* b : { &previous, &name, &next, &saveButton })
+    {
         addAndMakeVisible (b);
+        b->setMouseClickGrabsKeyboardFocus (false);
+    }
 
     previous.onClick = [this] { presets.step (-1); showCurrent(); };
     next.onClick = [this] { presets.step (1); showCurrent(); };
@@ -21,12 +24,12 @@ PresetBar::PresetBar (PresetManager& manager) : presets (manager)
 
 void PresetBar::resized()
 {
-    auto area = getLocalBounds().reduced (6, 5);
-    previous.setBounds (area.removeFromLeft (34));
+    auto area = getLocalBounds();
+    previous.setBounds (area.removeFromLeft (42));
     area.removeFromLeft (4);
-    saveButton.setBounds (area.removeFromRight (62));
+    saveButton.setBounds (area.removeFromRight (78));
     area.removeFromRight (6);
-    next.setBounds (area.removeFromRight (34));
+    next.setBounds (area.removeFromRight (42));
     area.removeFromRight (4);
     name.setBounds (area);
 }

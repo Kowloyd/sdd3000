@@ -21,12 +21,21 @@ juce_add_binary_data(RackDelayPresetData
     NAMESPACE RackDelayPresets
     SOURCES ../presets/factory.json)
 
+juce_add_binary_data(RackDelayFontData
+    HEADER_NAME RackDelayFonts.h
+    NAMESPACE RackDelayFonts
+    SOURCES ../assets/fonts/Barlow-Medium.ttf ../assets/fonts/Barlow-Bold.ttf)
+
 target_sources(RackDelayPlugin PRIVATE
     Parameters.cpp
     PluginEditor.cpp
     PluginProcessor.cpp
-    PresetBar.cpp
-    PresetManager.cpp)
+    PresetManager.cpp
+    gui/Controls.cpp
+    gui/Displays.cpp
+    gui/FrontPanel.cpp
+    gui/PresetBar.cpp
+    gui/Theme.cpp)
 
 target_compile_definitions(RackDelayPlugin PUBLIC
     JUCE_WEB_BROWSER=0
@@ -34,5 +43,5 @@ target_compile_definitions(RackDelayPlugin PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(RackDelayPlugin
-    PRIVATE rackdelay_dsp RackDelayPresetData juce::juce_audio_utils
+    PRIVATE rackdelay_dsp RackDelayPresetData RackDelayFontData juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)

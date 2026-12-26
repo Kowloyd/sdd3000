@@ -2,7 +2,9 @@
 
 A proprietary, independent recreation of a 1982 rack digital delay. C++17, JUCE 9, VST3 / AU / Standalone.
 
-**Status: Phases 1 to 7 of 9 are done.** The whole signal path of the hardware works, with tempo sync, 50 factory presets and user presets. Still to come: the designed front panel and the final optimisation and validation. Until then the window is a preset bar over a plain list of controls, all of them live.
+**Status: Phases 1 to 8 of 9 are done.** The whole signal path of the hardware works, with tempo sync, 50 factory presets, user presets and a scalable front panel. Still to come: the final optimisation and validation in real hosts.
+
+![Front panel](docs/front-panel.png)
 
 ## Build
 
@@ -31,6 +33,15 @@ Then copy the `.vst3` folder from `build\windows\plugin\RackDelayPlugin_artefact
 **DSP library only, no JUCE:** `scripts/build.sh dsp-only`
 
 To use a JUCE checkout you already have, add `-DRACKDELAY_JUCE_PATH=/path/to/JUCE`.
+
+## Using the panel
+
+- **Knobs:** drag up or down, or scroll. Hold Shift for fine steps. Double-click resets. The label shows the value while the mouse is over the knob.
+- **Any control:** right-click to type a value, reset, or reach the host's own menu where the host offers one.
+- **Delay time:** drag or scroll the red display, double-click to type, or hold Down and Up.
+- **Program:** when its LED is lit, Down and Up step through the presets. In Host and Tap they otherwise change the note length.
+- **Write** and **Save** do the same: update your own preset, or ask for a name.
+- **Window:** drag the corner. The size returns with the session.
 
 ## Before release
 

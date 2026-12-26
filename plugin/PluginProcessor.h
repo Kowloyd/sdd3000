@@ -29,8 +29,17 @@ public:
     double getTailLengthSeconds() const override;
     juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParameter; }
 
-    /** Latest block's peak on the HEADROOM scale, for the front panel. Any thread. */
-    float getHeadroomDb() const noexcept { return headroomDb.load (std::memory_order_relaxed); }
+    /** Peak on the HEADROOM scale since the previous call, for the front panel. */
+    float takeHeadroomDb() noexcept { return headroomDb.exchange (-100.0f, std::memory_order_relaxed); }
+
+    /** The host's tempo, or 0 when it reports none. Any thread. */
+    double getHostBpm() const noexcept { return hostBpm.load (std::memory_order_relaxed); }
+
+    juce::RangedAudioParameter& getParameterById (const char* id) const;
+
+    /** Remembered with the session, so that the window reopens at its size. Message thread. */
+    int getWindowWidth() const;
+    void setWindowWidth (int);
 
     /** State of the FREQUENCY LED, for the front panel. Any thread. */
     bool isModulationLedOn() const noexcept { return modulationLed.load (std::memory_order_relaxed); }
@@ -75,7 +84,7 @@ private:
     std::atomic<double> automatedTempo { 0.0 };
     std::atomic<bool> restoringState { false };
     double secondsProcessed = 0.0;
-    double hostBpm = 0.0;
+    std::atomic<double> hostBpm { 0.0 };
     rackdelay::DelayEngine engine;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackDelayProcessor)

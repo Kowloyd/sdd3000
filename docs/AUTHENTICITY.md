@@ -61,6 +61,7 @@ No behaviour has been compared with a real unit yet. "Verified" means verified a
 | 0 dBFS = +22 dBm | ESTIMATE | Our choice; places +4 dBm at −18 dBFS |
 | Delay-time changes crossfade over 8 ms | EXTENSION, always on | The unit jumps |
 | Warm Drive | EXTENSION | Our own voicing |
+| Front panel | EXTENSION | Section order and control names follow the hardware. The drawing, colours and lettering are our own. Additions are on the separate "Plugin options" strip. The dot after the program number and the two-digit program number are ours too |
 | Clean converter, preamp off, output trim, host bypass | EXTENSION | |
 
 ## How the model compares with KORG's published figures

@@ -8,13 +8,15 @@ target_link_libraries(OfflineRender PRIVATE rackdelay_dsp rackdelay_warnings)
 if(RACKDELAY_BUILD_PLUGIN)
     # The plug-in's own classes, without a host around them.
     juce_add_console_app(PresetTests)
-    target_sources(PresetTests PRIVATE PresetTests.cpp
+    target_sources(PresetTests PRIVATE PresetTests.cpp PanelTests.cpp
         ../plugin/Parameters.cpp ../plugin/PluginEditor.cpp ../plugin/PluginProcessor.cpp
-        ../plugin/PresetBar.cpp ../plugin/PresetManager.cpp)
+        ../plugin/PresetManager.cpp
+        ../plugin/gui/Controls.cpp ../plugin/gui/Displays.cpp ../plugin/gui/FrontPanel.cpp
+        ../plugin/gui/PresetBar.cpp ../plugin/gui/Theme.cpp)
     target_include_directories(PresetTests PRIVATE ../plugin)
     target_compile_definitions(PresetTests PRIVATE
-        FACTORY_JSON="${PROJECT_SOURCE_DIR}/presets/factory.json" JucePlugin_Name="RackDelay test" JucePlugin_Manufacturer="Independent" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(PresetTests PRIVATE rackdelay_dsp RackDelayPresetData
+        FACTORY_JSON="${PROJECT_SOURCE_DIR}/presets/factory.json" JucePlugin_Name="RackDelay test" JucePlugin_Manufacturer="Independent" JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(PresetTests PRIVATE rackdelay_dsp RackDelayPresetData RackDelayFontData
         juce::juce_audio_utils juce::juce_recommended_config_flags)
     add_test(NAME presets COMMAND PresetTests)
 

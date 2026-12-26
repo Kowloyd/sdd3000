@@ -2,7 +2,7 @@
 
 ## 1. Source tree
 
-Files marked * are planned and do not exist yet. There are no empty stubs.
+There are no empty stubs.
 
 ```
 RackDelay/
@@ -28,16 +28,22 @@ RackDelay/
 │   └── src/
 ├── plugin/                       thin JUCE wrapper: parameters, buses, state
 │   ├── PresetManager.*           factory bank, user presets, files
-│   ├── PresetBar.*               browser and Save, used in the window
-│   ├── PluginEditor.*            preset bar over a plain list of controls
-│   └── gui/ *                                                                       Phase 8
+│   ├── PluginEditor.*            the window: scales the panel, remembers its size
+│   └── gui/                      no DSP code; talks to parameters and a few meters only
+│       ├── FrontPanel.*          layout and behaviour of the whole front
+│       ├── Controls.*            knob, slide switch, button, key row, value field
+│       ├── Displays.*            seven-segment window, headroom meter
+│       ├── PresetBar.*           preset browser and Save
+│       └── Theme.*               colours, lettering, menus and dialogs
+├── assets/fonts/                 Barlow, built into the plugin
 ├── tests/
 │   ├── DspTests.cpp              timing, stability, real-time safety
 │   ├── RegenerationTests.cpp     feedback, HIGH/LOW, INV, HOLD
 │   ├── ModulationTests.cpp       LFO, random, envelope, stereo clock
 │   ├── OutputTests.cpp           output modes, tempo sync, tap tempo
 │   ├── HardwareTests.cpp         model against KORG's published figures
-│   ├── PresetTests.cpp           factory bank, files, session state, window
+│   ├── PresetTests.cpp           factory bank, files, session state
+│   ├── PanelTests.cpp            every control, layout, window size
 │   └── PluginHostTest.cpp        loads the built VST3 as a host would
 ├── presets/factory.json          the 50 factory presets, built into the plugin
 ├── demo/                         listening demo rendered with the plugin's DSP
@@ -152,5 +158,5 @@ The Pedal owner's manual supplied with the project was not used.
 | 5 ✔ | Four waveforms, intensity, rate | 0.1–16 Hz; 40/78 kHz limits; envelope decay matches the service figure |
 | 6 ✔ | Stereo modes, tempo sync, tap | Routing and mono-sum tests; sync above 1023 ms handled explicitly |
 | 7 ✔ | Presets and 50 factory programs | Start from the nine programs in the owner's manual; round-trip tests |
-| 8 | Front panel | Readable at several scales. An original design in 1980s rack style, without KORG's name, logo or copied artwork |
+| 8 ✔ | Front panel | Readable at several scales. An original design in 1980s rack style, without KORG's name, logo or copied artwork |
 | 9 | Optimisation, soak tests, full validation | pluginval and auval; Logic and Windows host checks |

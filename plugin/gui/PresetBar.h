@@ -1,5 +1,5 @@
 #pragma once
-#include "PresetManager.h"
+#include "../PresetManager.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 #include <memory>
@@ -13,11 +13,13 @@ public:
 
     void resized() override;
 
+    /** Updates the user's own preset, or asks for a name. */
+    void save();
+
 private:
     void timerCallback() override { showCurrent(); }
     void showCurrent();
     void showMenu();
-    void save();
     void askForName (const juce::String& title, const juce::String& initial, std::function<void (juce::String)>);
     void saveUnder (const juce::String& name);
     void confirm (const juce::String& title, const juce::String& text, const juce::String& action, std::function<void()>);

@@ -48,12 +48,12 @@ void RackDelayProcessor::updateHostTempo()
     if (const auto* head = getPlayHead())
         if (const auto position = head->getPosition())
             if (const auto bpm = position->getBpm(); bpm.hasValue() && *bpm > 0.0)
-                hostBpm = *bpm;
+                hostBpm.store (*bpm, std::memory_order_relaxed);
 }
 
 void RackDelayProcessor::prepareToPlay (double sampleRate, int)
 {
-    engine.setParameters (reader.read (hostBpm));
+    engine.setParameters (reader.read (getHostBpm()));
     engine.prepare (sampleRate);
     setLatencySamples (engine.getLatencySamples());
 }
@@ -74,14 +74,14 @@ void RackDelayProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     const int numSamples = buffer.getNumSamples();
 
     updateHostTempo();
-    const auto delay = reader.delay (hostBpm);
+    const auto delay = reader.delay (getHostBpm());
     delayMs.store (static_cast<float> (delay.milliseconds), std::memory_order_relaxed);
     noteShortened.store (delay.halvings > 0, std::memory_order_relaxed);
 
-    engine.setParameters (reader.read (hostBpm));
+    engine.setParameters (reader.read (getHostBpm()));
     engine.process (buffer.getArrayOfWritePointers(), inputs, juce::jmin (getTotalNumOutputChannels(), rackdelay::DelayEngine::maxChannels), numSamples);
     secondsProcessed += numSamples / getSampleRate();
-    headroomDb.store (engine.takeHeadroomDb(), std::memory_order_relaxed);
+    headroomDb.store (juce::jmax (headroomDb.load (std::memory_order_relaxed), engine.takeHeadroomDb()), std::memory_order_relaxed);
     modulationLed.store (engine.isModulationLedOn(), std::memory_order_relaxed);
 }
 
@@ -95,6 +95,16 @@ double RackDelayProcessor::getTailLengthSeconds() const
     const double repeats = loopGain < 0.01 ? 1.0 : 1.0 + std::ceil (-3.0 / std::log10 (loopGain)); // to -60 dB
     return repeats * 1.6 * rackdelay::hw::maxDelayMs / 1000.0; // 1.6: slowest modulated clock
 }
+
+juce::RangedAudioParameter& RackDelayProcessor::getParameterById (const char* id) const
+{
+    auto* p = state.getParameter (id);
+    jassert (p != nullptr);
+    return *p;
+}
+
+int RackDelayProcessor::getWindowWidth() const { return juce::jlimit (600, 4000, static_cast<int> (state.state.getProperty ("windowWidth", 1290))); }
+void RackDelayProcessor::setWindowWidth (int width) { state.state.setProperty ("windowWidth", width, nullptr); }
 
 juce::AudioProcessorEditor* RackDelayProcessor::createEditor()
 {

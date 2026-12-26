@@ -10,6 +10,7 @@ Checked 22 December 2026. This is a working record, not legal advice. Re-check i
 | JUCE 9.0.7 | Downloaded at build time, never copied into the repository | AGPLv3 **or** JUCE commercial terms | Yes, under the JUCE commercial terms only |
 | VST3 SDK | Inside JUCE | MIT | Yes; keep the copyright notice |
 | AudioUnitSDK | Inside JUCE, macOS only | Apache 2.0 | Yes; keep the notice |
+| Barlow typeface, Medium and Bold | `assets/fonts/`, built into the plugin | SIL Open Font License 1.1 | Yes; include `Barlow-OFL.txt`, and do not sell the font by itself |
 | HarfBuzz, SheenBidi, libpng, jpeglib, zlib, FLAC, Ogg Vorbis | Inside JUCE | Permissive | Yes; include the notices |
 
 The DSP library has no dependencies. The tests use none either.

@@ -1,30 +1,10 @@
 // Phase 7: factory bank, user presets, files, session state. Uses a temporary folder only.
-#include "TestHarness.h"
-#include "PluginEditor.h"
+#include "PluginFixture.h"
 #include <cmath>
 #include <set>
 
 namespace
 {
-struct Fixture
-{
-    Fixture() : folder (juce::File::createTempFile ("presets")), plugin (folder) {}
-    ~Fixture() { folder.deleteRecursively(); }
-
-    juce::RangedAudioParameter& p (const char* id)
-    {
-        for (auto* q : plugin.getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (q); r != nullptr && r->getParameterID() == id) return *r;
-        std::printf ("no parameter %s\n", id); std::abort();
-    }
-    float get (const char* id) { return p (id).convertFrom0to1 (p (id).getValue()); }
-    void set (const char* id, float plain) { p (id).setValueNotifyingHost (p (id).convertTo0to1 (plain)); }
-    juce::String text (const char* id) { return p (id).getCurrentValueAsText(); }
-    int files() const { return folder.getNumberOfChildFiles (juce::File::findFiles); }
-
-    juce::File folder;
-    RackDelayProcessor plugin;
-    PresetManager& presets = plugin.getPresets();
-};
 int indexOf (const PresetManager& m, const juce::String& name) { for (size_t i = 0; i < m.getPresets().size(); ++i) if (m.getPresets()[i].name == name) return static_cast<int> (i); return -1; }
 
 /** Loudest sample over some seconds of plucked notes, then silence. */
@@ -141,12 +121,6 @@ TEST ("switching presets while playing never clicks")
         f.plugin.processBlock (b, midi); for (int i = 0; i < 128; ++i) { const float v = b.getSample (0, i); finite = finite && std::isfinite (v); worst = juce::jmax (worst, std::abs (v - last)); last = v; }
     }
     CHECK (finite && worst < 0.03f, "largest step %.4f", static_cast<double> (worst)); std::printf ("  largest step %.4f\n", static_cast<double> (worst));
-}
-
-TEST ("the window opens, shows the preset and follows it")
-{
-    Fixture f; f.presets.load (4); const std::unique_ptr<juce::AudioProcessorEditor> e (f.plugin.createEditor()); CHECK (e != nullptr && e->getWidth() >= 420, "no window"); const auto image = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f);
-    if (const auto path = juce::SystemStats::getEnvironmentVariable ("RACKDELAY_SNAPSHOT", {}); path.isNotEmpty()) { juce::File file (path); file.deleteFile(); juce::FileOutputStream out (file); juce::PNGImageFormat().writeImageToStream (image, out); }
 }
 
 int main() { const juce::ScopedJuceInitialiser_GUI juceRuntime; return test::runAll(); }

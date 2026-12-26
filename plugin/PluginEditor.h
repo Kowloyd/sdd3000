@@ -1,21 +1,27 @@
 #pragma once
-#include "PluginProcessor.h"
-#include "PresetBar.h"
+#include "gui/FrontPanel.h"
 
-/** Preset bar over a plain list of every control. The designed panel replaces the list in Phase 8. */
+/** The window: the front panel, scaled to fit, always in its own proportions. */
 class RackDelayEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit RackDelayEditor (RackDelayProcessor&);
 
-    void paint (juce::Graphics&) override;
+    void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff0b0b0c)); }
     void resized() override;
 
 private:
-    static constexpr int barHeight = 40;
-    PresetBar bar;
-    juce::GenericAudioProcessorEditor controls;
-    juce::TooltipWindow tooltips { this };
+    /** One for all open windows. It is the default, so that menus and dialogs match too. */
+    struct SharedLook
+    {
+        SharedLook() { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
+        ~SharedLook() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
+        theme::LookAndFeel look;
+    };
+    juce::SharedResourcePointer<SharedLook> look;
+    RackDelayProcessor& rack;
+    FrontPanel panel;
+    juce::TooltipWindow tooltips { this, 900 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (RackDelayEditor)
 };
